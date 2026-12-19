@@ -1,0 +1,16 @@
+name: PR 생성 감지
+run-name: PR ${{ github.event.pull_request.number }}
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions: {}
+
+# 포크를 포함해 PR 생성만 감지한다. 코드, 아티팩트, 시크릿을 사용하지 않는다.
+jobs:
+  detect:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "PR opened"
