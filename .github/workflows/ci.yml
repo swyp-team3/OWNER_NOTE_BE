@@ -1,0 +1,31 @@
+name: CI
+
+# dev의 merge queue에서 컴파일과 테스트를 검증한다.
+# 머지 버튼을 누르면 이 워크플로가 실행되고, 통과해야 dev에 병합된다.
+# main에는 dev를 통해서만 병합하므로 dev 대상만 검사한다.
+on:
+  merge_group:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 코드 체크아웃
+        uses: actions/checkout@v7
+
+      - name: JDK 21 설치
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle 설정 및 캐시
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: 빌드 및 테스트
+        run: ./gradlew build
