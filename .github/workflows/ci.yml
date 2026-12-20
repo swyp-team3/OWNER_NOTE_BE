@@ -4,6 +4,8 @@ name: CI
 # 머지 버튼을 누르면 이 워크플로가 실행되고, 통과해야 dev에 병합된다.
 # main에는 dev를 통해서만 병합하므로 dev 대상만 검사한다.
 on:
+  pull_request:
+    branches: [dev]
   merge_group:
     branches: [dev]
 
@@ -12,6 +14,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
