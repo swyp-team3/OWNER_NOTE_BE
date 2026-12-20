@@ -12,15 +12,28 @@ java {
     }
 }
 
+springBoot {
+    buildInfo()
+}
+
 repositories {
     mavenCentral()
 }
 
 dependencies {
+    // Spring Boot 의존성 버전 관리 (BOM)
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+
+    // 웹 MVC
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
+    // 모니터링 및 헬스 체크
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // 테스트
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.springframework.boot:spring-boot-starter-jdbc'
+    testRuntimeOnly 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

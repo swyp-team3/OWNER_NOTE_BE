@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:ownernote
+    username: sa
+    password: ""
