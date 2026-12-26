@@ -1,0 +1,63 @@
+name: 백엔드 이미지 검증
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/deploy.yml
+      - build.gradle
+      - 'src/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-note-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-image:
+    name: 이미지 빌드 및 테스트
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Linux 이미지 빌드 및 Gradle 테스트
+        run: docker build --platform linux/amd64 --tag "owner-note-be:$GITHUB_SHA" .
+      - name: Spring Boot와 MySQL 연결 검증
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          trap 'docker rm -f owner-note-ci owner-note-ci-db >/dev/null 2>&1 || true; docker network rm owner-note-ci >/dev/null 2>&1 || true' EXIT
+          docker network create owner-note-ci
+          MYSQL_ROOT_PASSWORD=$(openssl rand -hex 32)
+          MYSQL_PASSWORD=$(openssl rand -hex 32)
+          printf '::add-mask::%s\n' "$MYSQL_ROOT_PASSWORD" "$MYSQL_PASSWORD"
+          export MYSQL_ROOT_PASSWORD MYSQL_PASSWORD
+          docker run --detach --name owner-note-ci-db --network owner-note-ci \
+            --env MYSQL_ROOT_PASSWORD --env MYSQL_PASSWORD \
+            --env MYSQL_DATABASE=swyp --env MYSQL_USER=swyp_app mysql:8.4
+
+          export SPRING_DATASOURCE_PASSWORD="$MYSQL_PASSWORD"
+          docker run --detach --name owner-note-ci --network owner-note-ci \
+            --publish 127.0.0.1:18080:8080 \
+            --env 'SPRING_DATASOURCE_URL=jdbc:mysql://owner-note-ci-db:3306/swyp?sslMode=REQUIRED' \
+            --env SPRING_DATASOURCE_USERNAME=swyp_app --env SPRING_DATASOURCE_PASSWORD \
+            "owner-note-be:$GITHUB_SHA"
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent --max-time 3 http://127.0.0.1:18080/actuator/health/database \
+              | jq -e '.status == "UP" and .components.db.details.database == "MySQL"
+                  and .components.db.details.validationQuery == "SELECT 1" and .components.db.details.result == 1' >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs owner-note-ci >&2 || true
+          exit 1

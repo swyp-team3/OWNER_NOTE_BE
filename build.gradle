@@ -30,6 +30,10 @@ dependencies {
     // 모니터링 및 헬스 체크
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
+    // JDBC 및 MySQL 드라이버
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+
     // 테스트
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -1,2 +1,19 @@
 server:
   shutdown: graceful
+
+spring:
+  config:
+    import: "optional:configtree:/run/secrets/"
+  datasource:
+    hikari:
+      connection-timeout: 2500
+      connection-test-query: SELECT 1
+
+management:
+  endpoint:
+    health:
+      group:
+        database:
+          include: db
+          show-components: always
+          show-details: always

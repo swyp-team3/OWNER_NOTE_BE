@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!gradlew
+!settings.gradle
+!build.gradle
+!gradle/
+!gradle/wrapper/
+!gradle/wrapper/**
+!src/
+!src/**
