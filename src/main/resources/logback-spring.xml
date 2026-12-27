@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- 요청 ID가 있을 때만 로그 레벨 뒤에 표시한다. -->
+    <property name="LOG_LEVEL_PATTERN" value="%5p%replace(%X{requestId}){'^(.+)$',' [requestId=$1]'}"/>
+
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
