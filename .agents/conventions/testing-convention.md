@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 도메인 | 필수 | JUnit으로 엔티티와 값 객체의 비즈니스 규칙을 검증한다. |
 | 서비스 | 선택 | Mockito로 협력 객체를 대체하되 도메인 객체는 실제 객체를 사용한다. |
-| Repository | 직접 작성한 쿼리는 필수 | H2와 `@DataJpaTest`로 `@Query`, QueryDSL 등 직접 작성한 쿼리를 검증한다. Spring Data JPA가 제공하는 기본 CRUD는 제외한다. |
+| Repository | 직접 작성한 쿼리는 필수 | 직접 작성한 모든 쿼리는 H2와 `@DataJpaTest`로 검증한다. Spring Data JPA가 제공하는 기본 CRUD는 제외한다. |
 | 통합 | 필수 | `@SpringBootTest`와 MockMvc로 HTTP 요청부터 응답까지 기능의 동작을 검증한다. |
 
 ## 테스트 이름
