@@ -12,11 +12,12 @@
 |---|---|---|
 | 클래스, Enum | `PascalCase` | `EstimateItem`, `EstimateStatus` |
 | 필드, 메서드 | `camelCase` | `paymentDueDate` |
-| 테이블, 컬럼 | `snake_case` | `estimate_item`, `payment_due_date` |
+| 테이블 | 단수형 소문자 `snake_case` | `estimate_item` |
+| 컬럼 | 소문자 `snake_case` | `payment_due_date` |
 | Enum 값 | `UPPER_SNAKE_CASE` | `BANK_TRANSFER` |
-| 내부 식별자 | `{테이블}_id` | `deal_id` |
+| 내부 식별자 | 한글명은 "○○ ID", 영문명은 `{테이블}_id` | 회원 ID, `member_id` |
 | 화면에 보이는 번호 | `{테이블}_number` | `estimate_number` |
-| 시각 / 날짜 | `_at` / `_date` (예외: `payment.paid_at`은 날짜) | `accepted_at`, `payment_due_date` |
+| 시각 / 날짜 | `_at` / `_date` | `accepted_at`, `paid_date` |
 | 금액 / 단가 | `_amount` / `_price` | `total_amount`, `unit_price` |
 
 ## 2. 기본 단어
@@ -194,7 +195,7 @@
 | 공급가액 | `supply_amount` | 청구서에 적힌 부가세를 뺀 금액 |
 | 세액 | `vat_amount` | 청구서에 적힌 부가세 금액 |
 | 합계 | `total_amount` | 청구서의 공급가액과 세액을 더한 금액. 청구금액과 다름 |
-| 청구 당시 기입금액 | `paid_amount_at_issue` | 청구서를 보낼 때까지 받은 금액. 이후 입금이 있어도 바뀌지 않음 |
+| 청구 당시 누적 입금액 | `paid_amount_at_issue` | 청구서를 보낼 때까지 받은 금액. 이후 입금이 있어도 바뀌지 않음 |
 | 청구금액 | `billing_amount` | 청구서를 보낼 때 고객에게 요청한 금액. 이후 입금이 있어도 바뀌지 않음. 현재 남은 돈과 다름 |
 | 입금 예정일 | `payment_due_date` | 청구서에 제시한 입금 예정일 |
 | 고객 전달 내용 | `message` | 청구서의 비고 |
@@ -222,7 +223,7 @@
 | 한글명 | 컬럼 | 정의 |
 |---|---|---|
 | 입금 금액 | `amount` | 실제로 받은 금액 |
-| 입금 일시 | `paid_at` | 해당 금액을 실제로 받은 날짜(`DATE`). `_at` 규칙의 예외. 전액을 받은 시각인 거래의 `paid_at`과 다름 |
+| 입금일 | `paid_date` | 해당 금액을 실제로 받은 날짜. 전액을 받은 시각인 거래의 `paid_at`과 다름 |
 | 결제 수단 | `method` | 고객이 돈을 낸 방법 |
 
 ## 4. Enum
@@ -364,7 +365,7 @@ DB에 저장하지 않고 입금 내역으로 계산하는 금액은 다음과 �
 
 청구금액과 남은 돈은 다음과 같이 계산한다.
 
-- 청구금액 = 견적서 합계 + 추가 금액 − 차감 금액 − 청구 당시 기입금액
+- 청구금액 = 견적서 합계 + 추가 금액 − 차감 금액 − 청구 당시 누적 입금액
 - 남은 돈 = 견적서 합계 + 추가 금액 − 차감 금액 − 이미 받은 돈
 
 청구금액은 청구서를 보낼 때의 값으로 저장하고, 남은 돈은 조회할 때 계산한다.
