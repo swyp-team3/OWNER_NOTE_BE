@@ -15,3 +15,7 @@ management:
       show-components: always
       probes:
         enabled: false
+
+logging:
+  pattern:
+    level: "%5p [requestId=%X{requestId:-}]"
