@@ -11093,18 +11093,21 @@
           "name": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 200,
             "pattern": "\\S",
             "description": "품목명"
           },
           "quantity": {
             "type": "number",
             "exclusiveMinimum": 0,
+            "maximum": 999999999.9,
             "multipleOf": 0.1,
             "description": "수량. 0보다 크고 소수 한 자리까지 허용합니다."
           },
           "unit": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 20,
             "pattern": "\\S",
             "description": "수량 단위"
           },
@@ -11185,6 +11188,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "고객 이름. 없으면 문서에 “고객 귀하”로 표시합니다."
           },
@@ -11195,18 +11199,21 @@
           "companyName": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "고객 상호"
           },
           "registrationNumber": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 12,
             "pattern": "\\S",
             "description": "사업자등록번호"
           },
           "phone": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 20,
             "pattern": "\\S",
             "description": "고객 연락처. 고객용 문서에 표시하지 않습니다."
           },
@@ -11228,6 +11235,7 @@
           "title": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "견적 제목"
           },
@@ -11335,6 +11343,7 @@
           "title": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "견적 제목"
           },
@@ -11344,6 +11353,7 @@
           "workAddress": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 255,
             "pattern": "\\S",
             "description": "작업 장소"
           },
@@ -11381,6 +11391,7 @@
           "customerNote": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 1000,
             "pattern": "\\S",
             "description": "문서에 표시할 고객 전달 내용"
           },
@@ -11390,6 +11401,7 @@
           "message": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 500,
             "pattern": "\\S",
             "description": "공유할 메시지"
           },
@@ -11466,12 +11478,14 @@
           "displayName": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "사업장 상호"
           },
           "phone": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 20,
             "pattern": "\\S",
             "description": "연락처"
           },
@@ -11484,42 +11498,49 @@
           "accountNumber": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 50,
             "pattern": "\\S",
             "description": "계좌번호"
           },
           "accountHolder": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "예금주"
           },
           "registrationNumber": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 12,
             "pattern": "\\S",
             "description": "사업자등록번호"
           },
           "representativeName": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "대표자 성명"
           },
           "address": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 255,
             "pattern": "\\S",
             "description": "사업장 주소"
           },
           "businessType": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "업태"
           },
           "businessItem": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "종목"
           }
@@ -11700,6 +11721,7 @@
           "title": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 100,
             "pattern": "\\S",
             "description": "견적 제목"
           },
@@ -11709,6 +11731,7 @@
           "workAddress": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 255,
             "pattern": "\\S",
             "description": "작업 장소"
           },
@@ -11746,6 +11769,7 @@
           "customerNote": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 1000,
             "pattern": "\\S",
             "description": "문서에 표시할 고객 전달 내용"
           },
@@ -11797,6 +11821,7 @@
           "message": {
             "type": "string",
             "minLength": 1,
+            "maxLength": 500,
             "pattern": "\\S",
             "description": "공유할 메시지"
           }
