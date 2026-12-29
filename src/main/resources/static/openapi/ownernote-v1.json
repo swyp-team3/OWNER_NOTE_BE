@@ -11401,7 +11401,7 @@
           "message": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 500,
+            "maxLength": 200,
             "pattern": "\\S",
             "description": "공유할 메시지"
           },
@@ -11415,7 +11415,8 @@
           "items",
           "vatType",
           "depositType",
-          "channel"
+          "channel",
+          "message"
         ],
         "allOf": [
           {
@@ -11821,14 +11822,15 @@
           "message": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 500,
+            "maxLength": 200,
             "pattern": "\\S",
             "description": "공유할 메시지"
           }
         },
         "required": [
           "estimateId",
-          "channel"
+          "channel",
+          "message"
         ]
       },
       "SharedCustomer": {

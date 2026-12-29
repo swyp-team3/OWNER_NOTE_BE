@@ -77,11 +77,11 @@ class EstimateRequestValidationTest {
         assertThat(invalidFields("{}", EstimatePreviewRequest.class))
                 .containsExactly("depositType", "items", "title", "vatType");
         assertThat(invalidFields("{}", CreateDealRequest.class))
-                .containsExactly("channel", "depositType", "items", "title", "vatType");
+                .containsExactly("channel", "depositType", "items", "message", "title", "vatType");
         assertThat(invalidFields("{}", UpdateEstimateRequest.class))
                 .containsExactly("depositType", "estimateId", "items", "title", "vatType");
         assertThat(invalidFields("{}", ResendEstimateRequest.class))
-                .containsExactly("channel", "estimateId");
+                .containsExactly("channel", "estimateId", "message");
         assertThat(invalidFields("{}", EstimateReferenceRequest.class)).containsExactly("estimateId");
     }
 
@@ -165,6 +165,15 @@ class EstimateRequestValidationTest {
         assertThat(invalidFields(longest, CreateDealRequest.class)).isEmpty();
         String tooLong = CREATE.replace("에어컨 청소", "가".repeat(101));
         assertThat(invalidFields(tooLong, CreateDealRequest.class)).containsExactly("title");
+    }
+
+    @Test
+    @DisplayName("보낼 메시지는 비울 수 없고 200자까지 입력할 수 있다")
+    void requiresMessageWithinLimit() {
+        assertThat(invalidFields(new ResendEstimateRequest("401", SendChannel.SMS, " "))).containsExactly("message");
+        assertThat(invalidFields(new ResendEstimateRequest("401", SendChannel.SMS, "가".repeat(200)))).isEmpty();
+        assertThat(invalidFields(new ResendEstimateRequest("401", SendChannel.SMS, "가".repeat(201))))
+                .containsExactly("message");
     }
 
     @Test
