@@ -45,6 +45,7 @@ dependencies {
     runtimeOnly 'com.mysql:mysql-connector-j'
 
     // 로컬 실행용 인메모리 DB
+    developmentOnly platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
     developmentOnly 'com.h2database:h2'
 
     // 테스트
