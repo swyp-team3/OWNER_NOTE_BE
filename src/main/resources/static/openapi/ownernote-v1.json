@@ -2649,8 +2649,8 @@
           "거래·작업"
         ],
         "operationId": "listDeals",
-        "summary": "전체·단계별 거래 목록",
-        "description": "P0 · 로그인\n\nview가 어느 화면인지 지정하면 서버가 해당 화면의 필터와 정렬을 적용합니다. 정렬과 필터를 먼저 적용한 뒤 페이지를 자릅니다. 날짜는 한국 시간 기준입니다.\n\n- `ALL` (22번 전체 목록, 기본값): 최근 활동순(updatedAt 내림차순). stage로 상태를 골라도 순서는 같습니다.\n- `CONFIRMED` (13번 견적 확정 목록): 견적 확정 거래를 작업 예정일 오름차순으로 조회합니다. 일정 미정은 맨 아래에 둡니다.\n- `IN_PROGRESS` (14번 작업 중 목록): 작업 중 거래를 작업 예정일 오름차순으로 조회합니다. 일정 미정은 맨 아래에 둡니다.\n- `WORK_COMPLETED` (17번 작업 완료 목록): 작업을 마치고 받을 돈이 남은 거래 중 작업 완료와 청구·입금 대기 상태를 함께 조회합니다. 입금 대기는 예정일이 빠른 순으로 배치하고, 예정일 미정과 청구 전을 차례로 뒤에 둡니다. 청구 전은 예정일이 있어도 마지막 묶음에 둡니다.\n- `TODAY` (1번 홈의 오늘 처리할 거래): 작업 중이면서 작업 예정일이 오늘인 거래와 청구·입금 대기 중 미수금이 있고 입금 예정일이 오늘인 거래를 조회합니다. 카드의 해당 날짜 기준으로 정렬합니다.\n\n같은 정렬 값은 거래 ID 내림차순으로 정합니다. 전체 목록에서만 stage를 사용할 수 있습니다. totalCount는 현재 화면의 조회 조건에 맞는 전체 거래 수입니다. TODAY에서는 이 값으로 오늘 처리할 거래 건수를 표시합니다.",
+        "summary": "전체 거래 목록",
+        "description": "P0 · 로그인\n\n22번 전체 목록입니다. month로 고른 달(생략하면 이번 달)에 견적서를 처음 보낸 거래를 최근 활동순(거래 상태가 바뀐 시각의 내림차순)으로 조회합니다. 견적 내용 수정이나 일부 입금처럼 상태가 그대로인 변경은 순서에 영향을 주지 않습니다. status로 상태를 골라도 순서는 같습니다. 한 달 치를 모두 반환합니다. 날짜는 한국 시간 기준이고, 이번 달 다음 달을 month로 보내면 400으로 거절합니다. totalCount는 조회 조건에 맞는 전체 거래 수입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -2673,349 +2673,60 @@
                   "$ref": "#/components/schemas/DealListResponse"
                 },
                 "examples": {
-                  "example": {
-                    "summary": "작업 예정일이 있는 목록 카드",
-                    "value": {
-                      "page": 0,
-                      "size": 20,
-                      "totalCount": 1,
-                      "items": [
-                        {
-                          "dealId": "301",
-                          "name": "에어컨 청소",
-                          "stage": "IN_PROGRESS",
-                          "workScheduledAt": "2026-12-28T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-28",
-                          "viewCount": 1
-                        }
-                      ]
-                    },
-                    "description": "view=IN_PROGRESS"
-                  },
-                  "unsetWorkDate": {
-                    "summary": "작업일 미정",
-                    "value": {
-                      "page": 0,
-                      "size": 20,
-                      "totalCount": 1,
-                      "items": [
-                        {
-                          "dealId": "301",
-                          "name": "에어컨 청소",
-                          "stage": "IN_PROGRESS",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "viewCount": 1
-                        }
-                      ]
-                    },
-                    "description": "view=IN_PROGRESS"
-                  },
                   "all": {
                     "summary": "전체 목록 · 최근 활동순",
-                    "description": "view=ALL",
+                    "description": "month 생략(이번 달). 한 달 치를 모두 반환합니다.",
                     "value": {
-                      "page": 0,
-                      "size": 20,
                       "totalCount": 2,
                       "items": [
                         {
-                          "dealId": "318",
-                          "name": "욕실 실리콘 재시공",
-                          "stage": "VIEWED",
-                          "receivedAmount": 0,
-                          "remainingAmount": 160000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-28T09:20:00+09:00",
-                          "stageDate": "2026-12-27",
-                          "viewCount": 2
-                        },
-                        {
                           "dealId": "312",
                           "name": "입주 청소",
-                          "stage": "SENT",
-                          "receivedAmount": 0,
-                          "remainingAmount": 160000,
+                          "status": "ESTIMATE_SENT",
                           "customerName": "김고객",
                           "totalAmount": 160000,
-                          "updatedAt": "2026-12-28T09:00:00+09:00",
-                          "stageDate": "2026-12-28",
-                          "viewCount": 0
+                          "statusChangedAt": "2026-12-28T09:10:00+09:00"
+                        },
+                        {
+                          "dealId": "318",
+                          "name": "욕실 실리콘 재시공",
+                          "status": "ESTIMATE_VIEWED",
+                          "customerName": "김고객",
+                          "totalAmount": 160000,
+                          "statusChangedAt": "2026-12-27T18:10:00+09:00"
                         }
                       ]
                     }
                   },
                   "allConfirmed": {
                     "summary": "전체 목록에서 견적 확정만 보기 · 최근 활동순",
-                    "description": "view=ALL&stage=CONFIRMED",
+                    "description": "month=2026-12&status=ESTIMATE_CONFIRMED",
                     "value": {
-                      "page": 0,
-                      "size": 20,
                       "totalCount": 3,
                       "items": [
                         {
                           "dealId": "310",
                           "name": "에어컨 세척",
-                          "stage": "CONFIRMED",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
+                          "status": "ESTIMATE_CONFIRMED",
                           "customerName": "김고객",
                           "totalAmount": 160000,
-                          "updatedAt": "2026-12-28T09:40:00+09:00",
-                          "stageDate": "2026-12-28",
-                          "viewCount": 1
+                          "statusChangedAt": "2026-12-28T15:20:00+09:00"
                         },
                         {
                           "dealId": "311",
                           "name": "보일러 점검",
-                          "stage": "CONFIRMED",
-                          "workScheduledAt": "2026-12-30T10:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
+                          "status": "ESTIMATE_CONFIRMED",
                           "customerName": "김고객",
                           "totalAmount": 160000,
-                          "updatedAt": "2026-12-28T09:30:00+09:00",
-                          "stageDate": "2026-12-28",
-                          "viewCount": 1
+                          "statusChangedAt": "2026-12-28T10:05:00+09:00"
                         },
                         {
                           "dealId": "313",
                           "name": "에어컨 1대 청소",
-                          "stage": "CONFIRMED",
-                          "workScheduledAt": "2026-12-29T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
+                          "status": "ESTIMATE_CONFIRMED",
                           "customerName": "김고객",
                           "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T17:00:00+09:00",
-                          "stageDate": "2026-12-27",
-                          "viewCount": 1
-                        }
-                      ]
-                    }
-                  },
-                  "confirmed": {
-                    "summary": "견적 확정 목록 · 작업일순, 일정 미정은 마지막",
-                    "description": "view=CONFIRMED",
-                    "value": {
-                      "page": 0,
-                      "size": 20,
-                      "totalCount": 3,
-                      "items": [
-                        {
-                          "dealId": "313",
-                          "name": "에어컨 1대 청소",
-                          "stage": "CONFIRMED",
-                          "workScheduledAt": "2026-12-29T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T17:00:00+09:00",
-                          "stageDate": "2026-12-27",
-                          "viewCount": 1
-                        },
-                        {
-                          "dealId": "311",
-                          "name": "보일러 점검",
-                          "stage": "CONFIRMED",
-                          "workScheduledAt": "2026-12-30T10:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-28T09:30:00+09:00",
-                          "stageDate": "2026-12-28",
-                          "viewCount": 1
-                        },
-                        {
-                          "dealId": "310",
-                          "name": "에어컨 세척",
-                          "stage": "CONFIRMED",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-28T09:40:00+09:00",
-                          "stageDate": "2026-12-28",
-                          "viewCount": 1
-                        }
-                      ]
-                    }
-                  },
-                  "inProgress": {
-                    "summary": "작업 중 목록 · 작업일순, 일정 미정은 마지막",
-                    "description": "view=IN_PROGRESS",
-                    "value": {
-                      "page": 0,
-                      "size": 20,
-                      "totalCount": 3,
-                      "items": [
-                        {
-                          "dealId": "301",
-                          "name": "에어컨 청소",
-                          "stage": "IN_PROGRESS",
-                          "workScheduledAt": "2026-12-28T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-28",
-                          "viewCount": 1
-                        },
-                        {
-                          "dealId": "302",
-                          "name": "조명 설치",
-                          "stage": "IN_PROGRESS",
-                          "workScheduledAt": "2026-12-29T13:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-29",
-                          "viewCount": 1
-                        },
-                        {
-                          "dealId": "308",
-                          "name": "주방 수리",
-                          "stage": "IN_PROGRESS",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "viewCount": 1
-                        }
-                      ]
-                    }
-                  },
-                  "workCompleted": {
-                    "summary": "작업 완료 목록 · 입금 오늘, D-3, 예정일 미정, 청구 전",
-                    "description": "view=WORK_COMPLETED. 2026-12-28 기준입니다. 청구 전 거래에 오늘이 입금 예정일로 잡혀 있어도 마지막에 표시합니다.",
-                    "value": {
-                      "page": 0,
-                      "size": 20,
-                      "totalCount": 4,
-                      "items": [
-                        {
-                          "dealId": "316",
-                          "name": "사무실 냉난방기 점검",
-                          "stage": "AWAITING_PAYMENT",
-                          "workScheduledAt": "2026-12-27T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-28",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
-                          "viewCount": 1,
-                          "invoiceAction": "SENT"
-                        },
-                        {
-                          "dealId": "315",
-                          "name": "보일러 점검",
-                          "stage": "AWAITING_PAYMENT",
-                          "workScheduledAt": "2026-12-27T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
-                          "viewCount": 1,
-                          "invoiceAction": "SENT"
-                        },
-                        {
-                          "dealId": "314",
-                          "name": "욕실 수전 교체",
-                          "stage": "AWAITING_PAYMENT",
-                          "workScheduledAt": "2026-12-27T14:00:00+09:00",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
-                          "viewCount": 1,
-                          "invoiceAction": "SENT"
-                        },
-                        {
-                          "dealId": "319",
-                          "name": "싱크대 배수구 수리",
-                          "stage": "WORK_COMPLETED",
-                          "workScheduledAt": "2026-12-27T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-28",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T19:00:00+09:00",
-                          "stageDate": "2026-12-27",
-                          "viewCount": 1
-                        }
-                      ]
-                    }
-                  },
-                  "today": {
-                    "summary": "홈 · 오늘 작업과 입금 예정 거래",
-                    "description": "view=TODAY. 2026-12-28 기준입니다.",
-                    "value": {
-                      "page": 0,
-                      "size": 20,
-                      "totalCount": 2,
-                      "items": [
-                        {
-                          "dealId": "316",
-                          "name": "사무실 냉난방기 점검",
-                          "stage": "AWAITING_PAYMENT",
-                          "workScheduledAt": "2026-12-27T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-28",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
-                          "viewCount": 1,
-                          "invoiceAction": "SENT"
-                        },
-                        {
-                          "dealId": "301",
-                          "name": "에어컨 청소",
-                          "stage": "IN_PROGRESS",
-                          "workScheduledAt": "2026-12-28T14:00:00+09:00",
-                          "paymentDueDate": "2026-12-31",
-                          "receivedAmount": 50000,
-                          "remainingAmount": 110000,
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-28",
-                          "viewCount": 1
+                          "statusChangedAt": "2026-12-27T14:30:00+09:00"
                         }
                       ]
                     }
@@ -3025,7 +2736,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED · 입력 내용을 확인해 주세요.\\n\\nINVALID_LIST_FILTER · 전체 목록 이외의 화면에 stage를 함께 보냈습니다.",
+            "description": "VALIDATION_FAILED · 입력 내용을 확인해 주세요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -3040,29 +2751,34 @@
                   "$ref": "#/components/schemas/ErrorResponse"
                 },
                 "examples": {
-                  "example": {
-                    "summary": "입력 내용을 확인해 주세요.",
+                  "invalidStatus": {
+                    "summary": "status가 허용된 거래 상태가 아님",
                     "value": {
                       "error": {
                         "code": "VALIDATION_FAILED",
                         "message": "입력 내용을 확인해 주세요.",
-                        "requestId": "req_example_24_400",
-                        "retryable": false,
-                        "details": []
-                      }
-                    }
-                  },
-                  "invalidListFilter": {
-                    "summary": "화면과 상태 필터를 함께 보낸 경우",
-                    "value": {
-                      "error": {
-                        "code": "INVALID_LIST_FILTER",
-                        "message": "상태는 전체 목록에서만 선택할 수 있어요.",
-                        "requestId": "req_example_invalid_list_filter",
+                        "requestId": "req_example_invalid_status",
                         "retryable": false,
                         "details": [
                           {
-                            "field": "stage",
+                            "field": "status",
+                            "code": "INVALID_VALUE"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "futureMonth": {
+                    "summary": "이번 달 다음 달을 조회한 경우",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "입력 내용을 확인해 주세요.",
+                        "requestId": "req_example_future_month",
+                        "retryable": false,
+                        "details": [
+                          {
+                            "field": "month",
                             "code": "INVALID_VALUE"
                           }
                         ]
@@ -3108,51 +2824,330 @@
         },
         "parameters": [
           {
-            "name": "view",
+            "name": "month",
             "in": "query",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/DealListView"
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
             },
-            "example": "ALL",
-            "description": "목록 화면입니다. 생략하면 전체 목록을 조회합니다."
+            "example": "2026-12",
+            "description": "조회 월(yyyy-MM)입니다. 견적서를 처음 보낸 날이 이 달(한국 시간)인 거래를 조회합니다. 생략하면 이번 달입니다. 이번 달 다음 달은 조회할 수 없습니다."
           },
           {
-            "name": "stage",
+            "name": "status",
             "in": "query",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/DealStage"
+              "$ref": "#/components/schemas/DealStatus"
             },
-            "description": "전체 목록(ALL)에서만 사용하는 거래 상태 필터입니다. 생략하면 모든 상태를 조회합니다."
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 0,
-              "default": 0
-            },
-            "example": 0,
-            "description": "0부터 시작하는 페이지"
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 1,
-              "default": 20
-            },
-            "example": 20,
-            "description": "페이지당 조회 건수"
+            "description": "거래 상태 필터입니다. 생략하면 모든 상태를 조회합니다."
           }
         ]
+      }
+    },
+    "/api/v1/deals/estimate-confirmed": {
+      "get": {
+        "tags": [
+          "거래·작업"
+        ],
+        "operationId": "listEstimateConfirmedDeals",
+        "summary": "견적 확정 목록",
+        "description": "P0 · 로그인\n\n홈 요약의 견적 확정 건수를 눌러 들어가는 13번 목록입니다. 견적 확정(ESTIMATE_CONFIRMED) 거래를 모두 조회합니다. 작업 예정일 오름차순으로 정렬하고 일정 미정은 맨 아래에 둡니다. 같은 값은 거래 ID 내림차순입니다. totalCount는 홈 요약의 estimateConfirmedCount와 같습니다.",
+        "security": [
+          {
+            "OwnerNoteBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "처리 완료",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateConfirmedDealListResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "견적 확정 목록 · 작업일순, 일정 미정은 마지막",
+                    "value": {
+                      "totalCount": 3,
+                      "items": [
+                        {
+                          "dealId": "313",
+                          "name": "에어컨 1대 청소",
+                          "customerName": "김고객",
+                          "workScheduledAt": "2026-12-28T09:00:00+09:00",
+                          "workScheduledDayOfWeek": "MONDAY"
+                        },
+                        {
+                          "dealId": "311",
+                          "name": "보일러 점검",
+                          "customerName": "김고객",
+                          "workScheduledAt": "2026-12-29T14:00:00+09:00",
+                          "workScheduledDayOfWeek": "TUESDAY"
+                        },
+                        {
+                          "dealId": "310",
+                          "name": "에어컨 세척",
+                          "customerName": "김고객"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED · 다시 로그인해 주세요.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "다시 로그인해 주세요.",
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "다시 로그인해 주세요.",
+                        "requestId": "req_example_estimate_confirmed_401",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deals/work-in-progress": {
+      "get": {
+        "tags": [
+          "거래·작업"
+        ],
+        "operationId": "listWorkInProgressDeals",
+        "summary": "작업 중 목록",
+        "description": "P0 · 로그인\n\n홈 요약의 작업 중 건수를 눌러 들어가는 14번 목록입니다. 작업 중(WORK_IN_PROGRESS) 거래를 모두 조회합니다. 작업 예정일 오름차순으로 정렬하고 일정 미정은 맨 아래에 둡니다. 같은 값은 거래 ID 내림차순입니다. totalCount는 홈 요약의 workInProgressCount와 같습니다.",
+        "security": [
+          {
+            "OwnerNoteBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "처리 완료",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkInProgressDealListResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "작업 중 목록 · 작업일순, 일정 미정은 마지막",
+                    "value": {
+                      "totalCount": 3,
+                      "items": [
+                        {
+                          "dealId": "301",
+                          "name": "에어컨 청소",
+                          "customerName": "김고객",
+                          "workScheduledAt": "2026-12-28T10:00:00+09:00"
+                        },
+                        {
+                          "dealId": "302",
+                          "name": "조명 설치",
+                          "customerName": "김고객",
+                          "workScheduledAt": "2026-12-29T15:00:00+09:00"
+                        },
+                        {
+                          "dealId": "308",
+                          "name": "주방 수리",
+                          "customerName": "김고객"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED · 다시 로그인해 주세요.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "다시 로그인해 주세요.",
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "다시 로그인해 주세요.",
+                        "requestId": "req_example_work_in_progress_401",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deals/work-completed-unpaid": {
+      "get": {
+        "tags": [
+          "거래·작업"
+        ],
+        "operationId": "listWorkCompletedUnpaidDeals",
+        "summary": "작업 완료 목록",
+        "description": "P0 · 로그인\n\n홈 요약의 작업 완료 건수를 눌러 들어가는 17번 목록입니다. 작업 완료(WORK_COMPLETED)와 청구·입금 대기(PAYMENT_PENDING) 거래를 함께 모두 조회합니다. 입금 예정일이 빠른 순으로 배치하고, 예정일 미정인 청구·입금 대기, 청구 전 순서로 뒤에 둡니다. 청구 전은 예정일이 있어도 예정일 미정으로 보고 마지막 묶음에 둡니다. 같은 값은 거래 ID 내림차순입니다. 날짜는 한국 시간 기준이며 totalCount는 홈 요약의 workCompletedOrPaymentPendingCount와 같습니다.",
+        "security": [
+          {
+            "OwnerNoteBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "처리 완료",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCompletedUnpaidDealListResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "작업 완료 목록 · 입금 오늘, D-3, 예정일 미정, 청구 전",
+                    "description": "2026-12-28 기준입니다.",
+                    "value": {
+                      "totalCount": 4,
+                      "items": [
+                        {
+                          "dealId": "316",
+                          "name": "사무실 냉난방기 점검",
+                          "customerName": "김고객",
+                          "status": "PAYMENT_PENDING",
+                          "remainingAmount": 160000,
+                          "paymentDueDate": "2026-12-28",
+                          "dDay": 0,
+                          "paymentDueDateUndecided": false
+                        },
+                        {
+                          "dealId": "315",
+                          "name": "보일러 점검",
+                          "customerName": "김고객",
+                          "status": "PAYMENT_PENDING",
+                          "remainingAmount": 160000,
+                          "paymentDueDate": "2026-12-31",
+                          "dDay": 3,
+                          "paymentDueDateUndecided": false
+                        },
+                        {
+                          "dealId": "314",
+                          "name": "욕실 수전 교체",
+                          "customerName": "김고객",
+                          "status": "PAYMENT_PENDING",
+                          "remainingAmount": 160000,
+                          "paymentDueDateUndecided": true
+                        },
+                        {
+                          "dealId": "319",
+                          "name": "싱크대 배수구 수리",
+                          "customerName": "김고객",
+                          "status": "WORK_COMPLETED",
+                          "remainingAmount": 160000,
+                          "paymentDueDateUndecided": true
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED · 다시 로그인해 주세요.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "다시 로그인해 주세요.",
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "다시 로그인해 주세요.",
+                        "requestId": "req_example_work_completed_unpaid_401",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/deals/{dealId}/estimate": {
@@ -4641,7 +4636,7 @@
                     "value": {
                       "dealId": "301",
                       "name": "에어컨 청소",
-                      "stage": "IN_PROGRESS",
+                      "status": "WORK_IN_PROGRESS",
                       "workScheduledAt": "2026-12-28T14:00:00+09:00",
                       "paymentDueDate": "2026-12-31",
                       "receivedAmount": 50000,
@@ -4712,7 +4707,7 @@
                     "value": {
                       "dealId": "301",
                       "name": "에어컨 청소",
-                      "stage": "AWAITING_PAYMENT",
+                      "status": "PAYMENT_PENDING",
                       "workScheduledAt": "2026-12-28T14:00:00+09:00",
                       "paymentDueDate": "2026-12-31",
                       "receivedAmount": 50000,
@@ -4937,7 +4932,7 @@
         ],
         "operationId": "getDealSummary",
         "summary": "홈 요약",
-        "description": "P0 후보 · 로그인\n\n홈에 표시할 건수를 전체 거래에서 집계합니다. 견적은 확정 상태를 셉니다. 작업 완료 건수는 17번 목록에서 받을 돈이 남은 작업 완료·입금 대기 거래를 포함합니다. 오늘과 지남의 기준은 한국 날짜입니다.",
+        "description": "P0 후보 · 로그인\n\n홈에 표시할 건수를 전체 거래에서 집계합니다. 견적은 확정 상태를 셉니다. 작업 완료 건수는 작업 완료와 청구·입금 대기 거래를 더한 수이며 작업 완료 목록(GET /deals/work-completed-unpaid)과 같은 범위입니다. 오늘과 지남의 기준은 한국 날짜입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -4963,27 +4958,27 @@
                   "example": {
                     "summary": "성공 예시",
                     "value": {
-                      "confirmedCount": 2,
-                      "inProgressCount": 3,
-                      "workCompletedCount": 6,
-                      "awaitingPaymentCount": 5,
-                      "overdueCount": 1,
                       "hasDeals": true,
-                      "todayWorkCount": 1,
-                      "beforeInvoiceCount": 1
+                      "estimateConfirmedCount": 2,
+                      "workInProgressCount": 3,
+                      "workInProgressScheduledTodayCount": 1,
+                      "workCompletedOrPaymentPendingCount": 6,
+                      "workCompletedBeforeInvoiceCount": 1,
+                      "paymentPendingCount": 5,
+                      "paymentPendingOverdueCount": 1
                     }
                   },
                   "empty": {
                     "summary": "거래가 없는 홈",
                     "value": {
                       "hasDeals": false,
-                      "confirmedCount": 0,
-                      "inProgressCount": 0,
-                      "workCompletedCount": 0,
-                      "awaitingPaymentCount": 0,
-                      "overdueCount": 0,
-                      "todayWorkCount": 0,
-                      "beforeInvoiceCount": 0
+                      "estimateConfirmedCount": 0,
+                      "workInProgressCount": 0,
+                      "workInProgressScheduledTodayCount": 0,
+                      "workCompletedOrPaymentPendingCount": 0,
+                      "workCompletedBeforeInvoiceCount": 0,
+                      "paymentPendingCount": 0,
+                      "paymentPendingOverdueCount": 0
                     }
                   }
                 }
@@ -5059,7 +5054,7 @@
                     "summary": "성공 예시",
                     "value": {
                       "dealId": "301",
-                      "stage": "IN_PROGRESS",
+                      "status": "WORK_IN_PROGRESS",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "receivedAmount": 50000,
                       "remainingAmount": 110000
@@ -5166,7 +5161,7 @@
             }
           },
           "409": {
-            "description": "INVALID_DEAL_STAGE · 현재 거래 단계에서는 처리할 수 없어요.",
+            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5185,7 +5180,7 @@
                     "summary": "현재 거래 단계에서는 처리할 수 없어요.",
                     "value": {
                       "error": {
-                        "code": "INVALID_DEAL_STAGE",
+                        "code": "INVALID_DEAL_STATUS",
                         "message": "현재 거래 단계에서는 처리할 수 없어요.",
                         "requestId": "req_example_26_409",
                         "retryable": false,
@@ -5358,7 +5353,7 @@
             }
           },
           "409": {
-            "description": "INVALID_DEAL_STAGE · 현재 거래 단계에서는 처리할 수 없어요.",
+            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5377,7 +5372,7 @@
                     "summary": "현재 거래 단계에서는 처리할 수 없어요.",
                     "value": {
                       "error": {
-                        "code": "INVALID_DEAL_STAGE",
+                        "code": "INVALID_DEAL_STATUS",
                         "message": "현재 거래 단계에서는 처리할 수 없어요.",
                         "requestId": "req_example_27_409",
                         "retryable": false,
@@ -5431,7 +5426,7 @@
         ],
         "operationId": "completeWork",
         "summary": "작업 완료 및 청구 방법 선택",
-        "description": "P0 · 로그인\n\n작업일이 없어도 완료할 수 있습니다. 받을 돈이 남아 있으면 청구서를 보낼지 건너뛸지 선택한 뒤 호출합니다. 선택하지 않고 닫으면 요청을 보내지 않고 작업 중으로 남습니다.\n\n- `SKIP_INVOICE` · ‘청구서 없이 넘어가기’를 누르면 작업 완료 시각과 청구 건너뛰기를 한 번에 저장합니다. 청구서는 만들지 않고 입금 대기로 전환합니다. 받을 돈 목록에 남습니다.\n- `PREPARE_INVOICE` · 작업 완료 후 청구서 작성 화면으로 이동합니다. 작성 중 나와도 작업 완료 상태를 유지합니다. 실제 발송은 청구서 발송 API에서 처리합니다.\n- `ALREADY_PAID` · 전액을 받았다면 선택 화면 없이 이 값으로 요청합니다. 작업을 완료하고 거래를 종료합니다.\n\n서버에서 거래 상태와 잔액을 확인하고 한 트랜잭션에서 처리합니다. 실패하면 작업 완료 시각과 청구 처리 결과 모두 저장하지 않습니다. 처리 결과가 바뀌기 전에 같은 선택으로 재시도하면 처음 기록한 완료 시각과 처리 결과를 반환합니다.",
+        "description": "P0 · 로그인\n\n작업일이 없어도 완료할 수 있습니다. 받을 돈이 남아 있으면 청구서를 보낼지 건너뛸지 선택한 뒤 호출합니다. 선택하지 않고 닫으면 요청을 보내지 않고 작업 중으로 남습니다.\n\n- `SKIP_INVOICE` · ‘청구서 없이 넘어가기’를 누르면 작업 완료 시각과 청구 건너뛰기를 한 번에 저장합니다. 청구서는 만들지 않고 입금 대기로 전환합니다. 받을 돈 목록에 남습니다.\n- `PREPARE_INVOICE` · 작업 완료 후 청구서 작성 화면으로 이동합니다. 작성 중 나와도 작업 완료 상태를 유지합니다. 실제 발송은 청구서 발송 API에서 처리합니다.\n- 생략 · 작업 완료 전에 전액을 받아 받을 돈이 0원이면 invoiceChoice 없이 호출합니다. 청구 방법을 묻지 않고 작업 완료 시각을 저장한 뒤 바로 입금 완료로 전환합니다. 이때 invoiceChoice를 보내도 무시합니다.\n\n작업 중이 아닌 거래는 작업 완료를 요청할 수 없습니다. 서버에서 거래 상태를 확인하고 한 트랜잭션에서 처리합니다. 실패하면 작업 완료 시각과 청구 처리 결과 모두 저장하지 않습니다. 처리 결과가 바뀌기 전에 같은 선택으로 재시도하면 처음 기록한 완료 시각과 처리 결과를 반환합니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5458,7 +5453,7 @@
                     "summary": "청구서 없이 넘어가기",
                     "value": {
                       "dealId": "301",
-                      "stage": "AWAITING_PAYMENT",
+                      "status": "PAYMENT_PENDING",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "receivedAmount": 50000,
                       "remainingAmount": 110000,
@@ -5470,24 +5465,22 @@
                     "summary": "청구서 작성으로 이동",
                     "value": {
                       "dealId": "301",
-                      "stage": "WORK_COMPLETED",
+                      "status": "WORK_COMPLETED",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "receivedAmount": 50000,
                       "remainingAmount": 110000,
                       "workCompletedAt": "2026-12-28T16:00:00+09:00"
                     }
                   },
-                  "paid": {
-                    "summary": "전액 입금 후 바로 완료",
+                  "fullyPaid": {
+                    "summary": "작업 완료 전에 전액을 받은 거래 · 바로 입금 완료",
                     "value": {
-                      "dealId": "301",
-                      "stage": "PAID",
+                      "dealId": "302",
+                      "status": "PAYMENT_COMPLETED",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "receivedAmount": 160000,
                       "remainingAmount": 0,
-                      "workCompletedAt": "2026-12-28T16:00:00+09:00",
-                      "invoiceAction": "NOT_REQUIRED",
-                      "fullyPaidAt": "2026-12-28T16:00:00+09:00"
+                      "workCompletedAt": "2026-12-28T16:00:00+09:00"
                     }
                   }
                 }
@@ -5495,7 +5488,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED · 본문을 읽을 수 없거나 invoiceChoice가 없거나 허용된 값이 아닙니다.",
+            "description": "VALIDATION_FAILED · 본문을 읽을 수 없거나 받을 돈이 남아 있는데 invoiceChoice가 없거나 허용된 값이 아닙니다.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5613,7 +5606,7 @@
             }
           },
           "409": {
-            "description": "INVALID_DEAL_STAGE · 현재 거래 단계에서는 처리할 수 없어요.\n\nBALANCE_CHANGED · 남은 돈과 선택한 청구 방법이 맞지 않습니다. 거래를 다시 조회해 주세요.",
+            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5632,21 +5625,9 @@
                     "summary": "현재 거래 단계에서는 처리할 수 없어요.",
                     "value": {
                       "error": {
-                        "code": "INVALID_DEAL_STAGE",
+                        "code": "INVALID_DEAL_STATUS",
                         "message": "현재 거래 단계에서는 처리할 수 없어요.",
                         "requestId": "req_example_28_409",
-                        "retryable": false,
-                        "details": []
-                      }
-                    }
-                  },
-                  "balanceChanged": {
-                    "summary": "거래 조회 후 잔액이 달라진 경우",
-                    "value": {
-                      "error": {
-                        "code": "BALANCE_CHANGED",
-                        "message": "남은 금액이 달라졌어요. 거래를 다시 확인해 주세요.",
-                        "requestId": "req_example_28_balance_changed",
                         "retryable": false,
                         "details": []
                       }
@@ -5672,7 +5653,7 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -5691,11 +5672,10 @@
                     "invoiceChoice": "PREPARE_INVOICE"
                   }
                 },
-                "paid": {
-                  "summary": "전액 입금 후 바로 완료",
-                  "value": {
-                    "invoiceChoice": "ALREADY_PAID"
-                  }
+                "fullyPaid": {
+                  "summary": "작업 완료 전에 전액을 받은 거래",
+                  "description": "받을 돈이 0원이면 invoiceChoice를 생략합니다.",
+                  "value": {}
                 }
               }
             }
@@ -5710,7 +5690,7 @@
         ],
         "operationId": "getInvoiceContext",
         "summary": "청구서 작성 데이터",
-        "description": "범위 확인 · 로그인\n\n확정 견적서와 받은 돈, 남은 돈, 입금 예정일을 조회합니다. 전액을 받고 작업을 완료했으며 발행한 청구서가 없는 거래(PAID, NOT_REQUIRED)에서도 추가로 받을 금액을 청구할 수 있습니다.",
+        "description": "범위 확인 · 로그인\n\n확정 견적서와 받은 돈, 남은 돈, 입금 예정일을 조회합니다. 전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5969,7 +5949,7 @@
         ],
         "operationId": "previewInvoice",
         "summary": "청구서 미리보기",
-        "description": "범위 확인 · 로그인\n\n견적 합계에 추가 금액을 더하고 차감액과 이미 받은 돈을 빼서 청구금액을 계산합니다. 추가 금액의 부가세는 견적서와 같은 방식으로 계산합니다. 조정 방향은 adjustmentType으로 정하고 수량과 단가는 양수로 입력합니다.\n\n전액을 받고 작업을 완료했으며 발행한 청구서가 없는 거래(PAID, NOT_REQUIRED)에서도 추가로 받을 금액을 청구할 수 있습니다. 추가 청구금액은 견적 합계에 조정 금액을 반영한 뒤 이미 받은 전액을 뺀 값입니다.",
+        "description": "범위 확인 · 로그인\n\n견적 합계에 추가 금액을 더하고 차감액과 이미 받은 돈을 빼서 청구금액을 계산합니다. 추가 금액의 부가세는 견적서와 같은 방식으로 계산합니다. 조정 방향은 adjustmentType으로 정하고 수량과 단가는 양수로 입력합니다.\n\n전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 추가 청구금액은 견적 합계에 조정 금액을 반영한 뒤 이미 받은 전액을 뺀 값입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -6281,7 +6261,7 @@
         ],
         "operationId": "sendInvoice",
         "summary": "청구서 발송 요청",
-        "description": "범위 확인 · 로그인\n\n작업을 완료한 거래에서 청구서를 실제로 보낼 때 호출합니다. 일반 청구는 PREPARE_INVOICE로 작업 완료 후 진행합니다. 청구서와 조정 항목을 저장하고 기존 거래 링크로 공유합니다. 보내기 버튼을 누르면 청구·입금 대기로 전환합니다. 청구금액이 0원이면 발송 없이 거래를 종료합니다.\n\nreceivedAmountAtIssue와 invoiceAmount는 발송 당시 금액입니다. 이후 입금 내역이 바뀌면 receivedAmount와 remainingAmount를 다시 계산합니다. 입금 예정일은 선택입니다. 발송 전 견적이나 입금 내역이 바뀌면 금액을 다시 확인합니다.\n\n전액을 받고 작업을 완료했으며 발행한 청구서가 없는 거래(PAID, NOT_REQUIRED)에서도 추가로 받을 금액을 청구할 수 있습니다. 작업 완료 요청을 다시 보낼 필요는 없습니다. 추가로 받을 돈이 있으면 같은 거래와 공유 링크를 유지하고 청구·입금 대기로 전환합니다. 이전 입금 기록과 작업 완료 시각은 유지합니다.",
+        "description": "범위 확인 · 로그인\n\n작업을 완료한 거래, 또는 전액을 받아 입금 완료가 된 거래에서 청구서를 실제로 보낼 때 호출합니다. 일반 청구는 PREPARE_INVOICE로 작업 완료 후 진행합니다. 청구서와 조정 항목을 저장하고 기존 거래 링크로 공유합니다. 보내기 버튼을 누르면 청구·입금 대기로 전환합니다. 청구금액이 0원이면 발송 없이 거래를 종료합니다.\n\nreceivedAmountAtIssue와 invoiceAmount는 발송 당시 금액입니다. 이후 입금 내역이 바뀌면 receivedAmount와 remainingAmount를 다시 계산합니다. 입금 예정일은 선택입니다. 발송 전 견적이나 입금 내역이 바뀌면 금액을 다시 확인합니다.\n\n전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 작업 완료 요청을 다시 보낼 필요는 없습니다. 추가로 받을 돈이 있으면 같은 거래와 공유 링크를 유지하고 청구·입금 대기로 전환합니다. 이전 입금 기록은 유지하고, 작업 완료 시각이 있으면 그대로 둡니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -6308,7 +6288,7 @@
                     "summary": "성공 예시",
                     "value": {
                       "dealId": "301",
-                      "stage": "AWAITING_PAYMENT",
+                      "status": "PAYMENT_PENDING",
                       "invoiceAction": "SENT",
                       "invoice": {
                         "invoiceId": "601",
@@ -6349,15 +6329,14 @@
                     "summary": "청구액이 0원인 경우",
                     "value": {
                       "dealId": "301",
-                      "stage": "PAID",
-                      "invoiceAction": "NOT_REQUIRED"
+                      "status": "PAYMENT_COMPLETED"
                     }
                   },
                   "additionalCharge": {
                     "summary": "추가 청구 후 입금 대기 · 남은 돈 1만 원",
                     "value": {
                       "dealId": "301",
-                      "stage": "AWAITING_PAYMENT",
+                      "status": "PAYMENT_PENDING",
                       "invoiceAction": "SENT",
                       "invoice": {
                         "invoiceId": "601",
@@ -7649,7 +7628,7 @@
         ],
         "operationId": "recordPayment",
         "summary": "입금 기록",
-        "description": "P0 · 로그인\n\n계약금과 잔금을 같은 방식으로 기록합니다. 금액은 0원 초과, 남은 돈 이하입니다. 날짜를 생략하면 한국 시간 기준 오늘로 기록하며 미래 날짜는 허용하지 않습니다.\n\n작업 중 전액을 받아도 작업 완료 전까지는 작업 중입니다. 작업이 끝난 뒤 전액을 받으면 정산 목록에서 빠집니다.",
+        "description": "P0 · 로그인\n\n계약금과 잔금을 같은 방식으로 기록합니다. 금액은 0원 초과, 남은 돈 이하입니다. 날짜를 생략하면 한국 시간 기준 오늘로 기록하며 미래 날짜는 허용하지 않습니다.\n\n작업 완료 뒤 받은 돈이 견적서 총금액(청구 항목 포함)에 이르면 거래가 입금 완료로 바뀝니다. 작업 완료 전에 전액을 받으면 거래 단계는 견적 확정·작업 중으로 그대로 두고 남은 돈만 0원으로 표시합니다. 이후 작업 완료를 요청하면 청구 방법을 묻지 않고 바로 입금 완료가 됩니다. 입금 완료가 된 거래는 정산 목록에서 빠집니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -7682,14 +7661,14 @@
                         "paymentMethod": "BANK_TRANSFER"
                       },
                       "dealId": "301",
-                      "stage": "IN_PROGRESS",
+                      "status": "WORK_IN_PROGRESS",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "receivedAmount": 50000,
                       "remainingAmount": 110000
                     }
                   },
-                  "fullBeforeCompletion": {
-                    "summary": "작업 중 전액 입금",
+                  "fullPayment": {
+                    "summary": "작업 중 전액 입금으로 거래 종료",
                     "value": {
                       "payment": {
                         "paymentId": "701",
@@ -7698,8 +7677,9 @@
                         "paymentMethod": "BANK_TRANSFER"
                       },
                       "dealId": "301",
-                      "stage": "IN_PROGRESS",
+                      "status": "PAYMENT_COMPLETED",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
+                      "fullyPaidAt": "2026-12-27T19:00:00+09:00",
                       "receivedAmount": 160000,
                       "remainingAmount": 0
                     }
@@ -7973,7 +7953,7 @@
                     "summary": "성공 예시",
                     "value": {
                       "dealId": "301",
-                      "stage": "AWAITING_PAYMENT",
+                      "status": "PAYMENT_PENDING",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "receivedAmount": 100000,
                       "remainingAmount": 60000,
@@ -8259,7 +8239,7 @@
                     "summary": "성공 예시",
                     "value": {
                       "dealId": "301",
-                      "stage": "AWAITING_PAYMENT",
+                      "status": "PAYMENT_PENDING",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "receivedAmount": 0,
                       "remainingAmount": 160000,
@@ -8368,7 +8348,7 @@
             }
           },
           "409": {
-            "description": "INVALID_DEAL_STAGE · 현재 거래 단계에서는 처리할 수 없어요.",
+            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -8387,7 +8367,7 @@
                     "summary": "현재 거래 단계에서는 처리할 수 없어요.",
                     "value": {
                       "error": {
-                        "code": "INVALID_DEAL_STAGE",
+                        "code": "INVALID_DEAL_STATUS",
                         "message": "현재 거래 단계에서는 처리할 수 없어요.",
                         "requestId": "req_example_38_409",
                         "retryable": false,
@@ -8469,7 +8449,7 @@
                         {
                           "dealId": "322",
                           "name": "보일러 점검",
-                          "stage": "AWAITING_PAYMENT",
+                          "status": "PAYMENT_PENDING",
                           "workScheduledAt": "2026-12-27T14:00:00+09:00",
                           "paymentDueDate": "2026-12-26",
                           "receivedAmount": 50000,
@@ -8477,14 +8457,14 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-25",
+                          "statusChangedAt": "2026-12-25T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         },
                         {
                           "dealId": "316",
                           "name": "사무실 냉난방기 점검",
-                          "stage": "AWAITING_PAYMENT",
+                          "status": "PAYMENT_PENDING",
                           "workScheduledAt": "2026-12-27T14:00:00+09:00",
                           "paymentDueDate": "2026-12-28",
                           "receivedAmount": 50000,
@@ -8492,7 +8472,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -8519,7 +8499,7 @@
                         {
                           "dealId": "321",
                           "name": "욕실 수전 교체",
-                          "stage": "AWAITING_PAYMENT",
+                          "status": "PAYMENT_PENDING",
                           "workScheduledAt": "2026-12-27T14:00:00+09:00",
                           "paymentDueDate": "2026-12-29",
                           "receivedAmount": 50000,
@@ -8527,14 +8507,14 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         },
                         {
                           "dealId": "320",
                           "name": "사무실 정기 청소",
-                          "stage": "AWAITING_PAYMENT",
+                          "status": "PAYMENT_PENDING",
                           "workScheduledAt": "2026-12-27T14:00:00+09:00",
                           "paymentDueDate": "2026-12-31",
                           "receivedAmount": 50000,
@@ -8542,7 +8522,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -8569,7 +8549,7 @@
                         {
                           "dealId": "316",
                           "name": "사무실 냉난방기 점검",
-                          "stage": "AWAITING_PAYMENT",
+                          "status": "PAYMENT_PENDING",
                           "workScheduledAt": "2026-12-27T14:00:00+09:00",
                           "paymentDueDate": "2026-12-28",
                           "receivedAmount": 50000,
@@ -8577,7 +8557,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -8604,7 +8584,7 @@
                         {
                           "dealId": "316",
                           "name": "사무실 냉난방기 점검",
-                          "stage": "AWAITING_PAYMENT",
+                          "status": "PAYMENT_PENDING",
                           "workScheduledAt": "2026-12-27T14:00:00+09:00",
                           "paymentDueDate": "2026-12-28",
                           "receivedAmount": 50000,
@@ -8612,14 +8592,14 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         },
                         {
                           "dealId": "321",
                           "name": "욕실 수전 교체",
-                          "stage": "AWAITING_PAYMENT",
+                          "status": "PAYMENT_PENDING",
                           "workScheduledAt": "2026-12-27T14:00:00+09:00",
                           "paymentDueDate": "2026-12-29",
                           "receivedAmount": 50000,
@@ -8627,7 +8607,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -8654,7 +8634,7 @@
                         {
                           "dealId": "320",
                           "name": "사무실 정기 청소",
-                          "stage": "AWAITING_PAYMENT",
+                          "status": "PAYMENT_PENDING",
                           "workScheduledAt": "2026-12-27T14:00:00+09:00",
                           "paymentDueDate": "2026-12-31",
                           "receivedAmount": 50000,
@@ -8662,7 +8642,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "stageDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -10025,18 +10005,6 @@
       }
     },
     "schemas": {
-      "DealListView": {
-        "type": "string",
-        "enum": [
-          "ALL",
-          "CONFIRMED",
-          "IN_PROGRESS",
-          "WORK_COMPLETED",
-          "TODAY"
-        ],
-        "default": "ALL",
-        "description": "조회 화면입니다. 화면별 조회 범위와 정렬 기준은 서버에서 정합니다."
-      },
       "SettlementDueFilter": {
         "type": "string",
         "enum": [
@@ -10087,18 +10055,14 @@
       "CompleteWorkRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "invoiceChoice"
-        ],
         "properties": {
           "invoiceChoice": {
             "type": "string",
             "enum": [
               "SKIP_INVOICE",
-              "PREPARE_INVOICE",
-              "ALREADY_PAID"
+              "PREPARE_INVOICE"
             ],
-            "description": "청구서 없이 넘어가기, 청구서 작성, 전액 입금 후 완료 중 하나를 보냅니다."
+            "description": "받을 돈이 남아 있으면 필수입니다. 청구서 없이 넘어가기 또는 청구서 작성 중 하나를 보냅니다. 받을 돈이 0원이면 생략하며, 보내도 무시합니다."
           }
         }
       },
@@ -10112,8 +10076,8 @@
             "pattern": "^\\S+$",
             "description": "거래 ID"
           },
-          "stage": {
-            "$ref": "#/components/schemas/DealStage"
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
           },
           "workConfirmedAt": {
             "type": "string",
@@ -10127,11 +10091,6 @@
           },
           "invoiceAction": {
             "$ref": "#/components/schemas/InvoiceAction"
-          },
-          "fullyPaidAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "전액 입금 완료 시각"
           },
           "receivedAmount": {
             "type": "integer",
@@ -10150,7 +10109,7 @@
         },
         "required": [
           "dealId",
-          "stage",
+          "status",
           "workCompletedAt",
           "receivedAmount",
           "remainingAmount"
@@ -10162,8 +10121,8 @@
               "invoiceAction"
             ],
             "properties": {
-              "stage": {
-                "const": "AWAITING_PAYMENT"
+              "status": {
+                "const": "PAYMENT_PENDING"
               },
               "invoiceAction": {
                 "const": "SKIPPED"
@@ -10171,17 +10130,12 @@
               "remainingAmount": {
                 "minimum": 1
               }
-            },
-            "not": {
-              "required": [
-                "fullyPaidAt"
-              ]
             }
           },
           {
             "title": "청구서 작성 전",
             "properties": {
-              "stage": {
+              "status": {
                 "const": "WORK_COMPLETED"
               },
               "remainingAmount": {
@@ -10189,36 +10143,9 @@
               }
             },
             "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "invoiceAction"
-                  ]
-                },
-                {
-                  "required": [
-                    "fullyPaidAt"
-                  ]
-                }
+              "required": [
+                "invoiceAction"
               ]
-            }
-          },
-          {
-            "title": "전액 입금",
-            "required": [
-              "invoiceAction",
-              "fullyPaidAt"
-            ],
-            "properties": {
-              "stage": {
-                "const": "PAID"
-              },
-              "invoiceAction": {
-                "const": "NOT_REQUIRED"
-              },
-              "remainingAmount": {
-                "const": 0
-              }
             }
           }
         ]
@@ -10777,27 +10704,26 @@
         ],
         "description": "EXCLUSIVE 별도, INCLUSIVE 포함, NOT_APPLIED 미적용"
       },
-      "DealStage": {
+      "DealStatus": {
         "type": "string",
         "enum": [
-          "SENT",
-          "VIEWED",
-          "CONFIRMED",
-          "IN_PROGRESS",
+          "ESTIMATE_SENT",
+          "ESTIMATE_VIEWED",
+          "ESTIMATE_CONFIRMED",
+          "WORK_IN_PROGRESS",
           "WORK_COMPLETED",
-          "AWAITING_PAYMENT",
-          "PAID"
+          "PAYMENT_PENDING",
+          "PAYMENT_COMPLETED"
         ],
-        "description": "SENT 보냄, VIEWED 고객 열람, CONFIRMED 견적 확정, IN_PROGRESS 작업 중, WORK_COMPLETED 작업 완료, AWAITING_PAYMENT 청구·입금 대기, PAID 입금 완료"
+        "description": "ESTIMATE_SENT 보냄, ESTIMATE_VIEWED 고객 열람, ESTIMATE_CONFIRMED 견적 확정, WORK_IN_PROGRESS 작업 중, WORK_COMPLETED 작업 완료, PAYMENT_PENDING 청구·입금 대기, PAYMENT_COMPLETED 입금 완료"
       },
       "InvoiceAction": {
         "type": "string",
         "enum": [
           "SENT",
-          "SKIPPED",
-          "NOT_REQUIRED"
+          "SKIPPED"
         ],
-        "description": "SENT 발송, SKIPPED 건너뜀, NOT_REQUIRED 청구할 돈 없음"
+        "description": "SENT 발송, SKIPPED 건너뜀"
       },
       "EstimateStatus": {
         "type": "string",
@@ -12067,62 +11993,62 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "confirmedCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "견적 확정(CONFIRMED) 상태의 거래 수입니다."
-          },
-          "inProgressCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "작업 중(IN_PROGRESS)인 거래 수입니다."
-          },
-          "workCompletedCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "17번 작업 완료 목록의 거래 수입니다. 받을 돈이 남은 WORK_COMPLETED와 AWAITING_PAYMENT를 포함합니다."
-          },
-          "awaitingPaymentCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "청구 또는 건너뛰기 후 받을 돈이 남은 AWAITING_PAYMENT 거래 수입니다."
-          },
-          "overdueCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "청구·입금 대기 중 한국 날짜로 입금 예정일이 오늘보다 앞선 거래 수입니다."
-          },
           "hasDeals": {
             "type": "boolean",
             "description": "거래가 하나라도 있으면 true입니다. 입금 완료한 거래도 포함합니다."
           },
-          "todayWorkCount": {
+          "estimateConfirmedCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "견적 확정(ESTIMATE_CONFIRMED) 상태의 거래 수입니다."
+          },
+          "workInProgressCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "작업 중(WORK_IN_PROGRESS)인 거래 수입니다."
+          },
+          "workInProgressScheduledTodayCount": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
             "description": "작업 중인 거래 중 한국 날짜 기준 작업 예정일이 오늘인 거래 수입니다."
           },
-          "beforeInvoiceCount": {
+          "workCompletedOrPaymentPendingCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "17번 작업 완료 목록의 거래 수입니다. 받을 돈이 남은 WORK_COMPLETED와 PAYMENT_PENDING을 포함합니다."
+          },
+          "workCompletedBeforeInvoiceCount": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
             "description": "작업이 끝났고 받을 돈이 남아 있으며 청구서를 발송하거나 건너뛰기 전인 거래 수입니다. 17번 목록의 청구 전 건수입니다."
+          },
+          "paymentPendingCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "청구 또는 건너뛰기 후 받을 돈이 남은 PAYMENT_PENDING 거래 수입니다."
+          },
+          "paymentPendingOverdueCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "청구·입금 대기 중 한국 날짜로 입금 예정일이 오늘보다 앞선 거래 수입니다."
           }
         },
         "required": [
-          "confirmedCount",
-          "inProgressCount",
-          "workCompletedCount",
-          "awaitingPaymentCount",
-          "overdueCount",
           "hasDeals",
-          "todayWorkCount",
-          "beforeInvoiceCount"
+          "estimateConfirmedCount",
+          "workInProgressCount",
+          "workInProgressScheduledTodayCount",
+          "workCompletedOrPaymentPendingCount",
+          "workCompletedBeforeInvoiceCount",
+          "paymentPendingCount",
+          "paymentPendingOverdueCount"
         ]
       },
       "DealListItem": {
@@ -12141,32 +12067,13 @@
             "pattern": "\\S",
             "description": "거래명"
           },
-          "stage": {
-            "$ref": "#/components/schemas/DealStage"
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
           },
-          "workScheduledAt": {
+          "statusChangedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "작업 예정 일시"
-          },
-          "paymentDueDate": {
-            "type": "string",
-            "format": "date",
-            "description": "입금 예정일"
-          },
-          "receivedAmount": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "현재까지 받은 돈 (원)"
-          },
-          "remainingAmount": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0,
-            "maximum": 9007199254740991,
-            "description": "현재 받을 돈 (원)"
+            "description": "거래가 현재 상태로 바뀐 시각입니다. 한국 시간 오프셋(+09:00)을 붙여 내립니다. 상태가 바뀔 때만 갱신하며, 견적 내용 수정이나 일부 입금처럼 상태가 그대로인 변경은 바꾸지 않습니다."
           },
           "customerName": {
             "type": "string",
@@ -12180,36 +12087,14 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "description": "견적 합계. 청구서가 있으면 조정 금액을 반영한 합계입니다. (원)"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "거래를 마지막으로 변경한 시각입니다."
-          },
-          "invoiceAction": {
-            "$ref": "#/components/schemas/InvoiceAction"
-          },
-          "stageDate": {
-            "type": "string",
-            "format": "date",
-            "description": "현재 단계의 카드에 표시할 날짜입니다. 한국 시간 기준입니다. SENT는 첫 발송 요청일, VIEWED는 첫 열람일, CONFIRMED는 수락·직접 확정일, IN_PROGRESS는 작업 예정일, WORK_COMPLETED는 작업 완료일, AWAITING_PAYMENT는 청구서 발송 요청일 또는 건너뛴 날, PAID는 전액 입금 완료일입니다. 해당 날짜를 정하지 않았거나 기록이 없으면 생략합니다."
-          },
-          "viewCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "현재 견적서에 기록된 열람 횟수입니다. 이력이 없으면 0입니다. 이 값으로 카드의 ‘열람 (N회)’를 표시합니다."
           }
         },
         "required": [
           "dealId",
           "name",
-          "stage",
-          "receivedAmount",
-          "remainingAmount",
-          "totalAmount",
-          "updatedAt",
-          "viewCount"
+          "status",
+          "statusChangedAt",
+          "totalAmount"
         ]
       },
       "DealListResponse": {
@@ -12224,17 +12109,77 @@
             "minItems": 0,
             "description": "목록"
           },
-          "page": {
+          "totalCount": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
-            "description": "페이지 번호"
+            "description": "전체 검색 결과 건수"
+          }
+        },
+        "required": [
+          "items",
+          "totalCount"
+        ]
+      },
+      "EstimateConfirmedDealListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "견적 확정 목록의 거래 카드입니다.",
+        "properties": {
+          "dealId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "description": "거래 ID"
           },
-          "size": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "페이지당 건수"
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "거래명"
+          },
+          "customerName": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "고객 이름. 없으면 거래명만 표시합니다."
+          },
+          "workScheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "작업 예정 일시입니다. 일정을 정하지 않았으면 생략합니다."
+          },
+          "workScheduledDayOfWeek": {
+            "type": "string",
+            "enum": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY",
+              "SATURDAY",
+              "SUNDAY"
+            ],
+            "description": "작업 예정일의 요일입니다. 한국 날짜 기준이며 일정을 정하지 않았으면 생략합니다."
+          }
+        },
+        "required": [
+          "dealId",
+          "name"
+        ]
+      },
+      "EstimateConfirmedDealListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "조건에 맞는 거래를 모두 담습니다. 페이지로 나누지 않습니다.",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EstimateConfirmedDealListItem"
+            },
+            "minItems": 0,
+            "description": "목록"
           },
           "totalCount": {
             "type": "integer",
@@ -12245,8 +12190,151 @@
         },
         "required": [
           "items",
-          "page",
-          "size",
+          "totalCount"
+        ]
+      },
+      "WorkInProgressDealListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "작업 중 목록의 거래 카드입니다.",
+        "properties": {
+          "dealId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "description": "거래 ID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "거래명"
+          },
+          "customerName": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "고객 이름. 없으면 거래명만 표시합니다."
+          },
+          "workScheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "작업 예정 일시입니다. 일정을 정하지 않았으면 생략합니다."
+          }
+        },
+        "required": [
+          "dealId",
+          "name"
+        ]
+      },
+      "WorkInProgressDealListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "조건에 맞는 거래를 모두 담습니다. 페이지로 나누지 않습니다.",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkInProgressDealListItem"
+            },
+            "minItems": 0,
+            "description": "목록"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "전체 검색 결과 건수"
+          }
+        },
+        "required": [
+          "items",
+          "totalCount"
+        ]
+      },
+      "WorkCompletedUnpaidDealListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "작업 완료 목록의 거래 카드입니다.",
+        "properties": {
+          "dealId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "description": "거래 ID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "거래명"
+          },
+          "customerName": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "고객 이름. 없으면 거래명만 표시합니다."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WORK_COMPLETED",
+              "PAYMENT_PENDING"
+            ],
+            "description": "WORK_COMPLETED는 청구 전, PAYMENT_PENDING은 청구·입금 대기입니다."
+          },
+          "remainingAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "현재 받을 돈 (원)"
+          },
+          "paymentDueDate": {
+            "type": "string",
+            "format": "date",
+            "description": "입금 예정일입니다. paymentDueDateUndecided가 true이면 생략합니다."
+          },
+          "dDay": {
+            "type": "integer",
+            "format": "int32",
+            "description": "한국 날짜 기준 입금 예정일까지 남은 일수입니다. 3이면 D-3, 0이면 D-Day, -2이면 2일 지난 D+2입니다. paymentDueDateUndecided가 true이면 생략합니다."
+          },
+          "paymentDueDateUndecided": {
+            "type": "boolean",
+            "description": "입금 예정일이 정해지지 않았으면 true입니다. 청구서를 보낼지 건너뛸지 정하지 않은 청구 전(WORK_COMPLETED)이거나, 청구·입금 대기인데 예정일이 없는 경우입니다."
+          }
+        },
+        "required": [
+          "dealId",
+          "name",
+          "status",
+          "remainingAmount",
+          "paymentDueDateUndecided"
+        ]
+      },
+      "WorkCompletedUnpaidDealListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "조건에 맞는 거래를 모두 담습니다. 페이지로 나누지 않습니다.",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkCompletedUnpaidDealListItem"
+            },
+            "minItems": 0,
+            "description": "목록"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "전체 검색 결과 건수"
+          }
+        },
+        "required": [
+          "items",
           "totalCount"
         ]
       },
@@ -12298,8 +12386,8 @@
             "pattern": "\\S",
             "description": "거래명"
           },
-          "stage": {
-            "$ref": "#/components/schemas/DealStage"
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
           },
           "workScheduledAt": {
             "type": "string",
@@ -12341,7 +12429,7 @@
           "fullyPaidAt": {
             "type": "string",
             "format": "date-time",
-            "description": "전액 입금 완료 시각"
+            "description": "받은 돈이 견적서 총금액(청구 항목 포함)에 이른 시각입니다. 작업 완료 전에 전액을 받았다면 거래 단계가 입금 완료로 바뀌기 전에도 값이 있을 수 있습니다."
           },
           "estimate": {
             "$ref": "#/components/schemas/EstimateResponse"
@@ -12377,7 +12465,7 @@
         "required": [
           "dealId",
           "name",
-          "stage",
+          "status",
           "receivedAmount",
           "remainingAmount",
           "estimate",
@@ -12396,8 +12484,8 @@
             "pattern": "^\\S+$",
             "description": "거래 ID"
           },
-          "stage": {
-            "$ref": "#/components/schemas/DealStage"
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
           },
           "workConfirmedAt": {
             "type": "string",
@@ -12415,7 +12503,7 @@
           "fullyPaidAt": {
             "type": "string",
             "format": "date-time",
-            "description": "전액 입금 완료 시각"
+            "description": "받은 돈이 견적서 총금액(청구 항목 포함)에 이른 시각입니다. 작업 완료 전에 전액을 받았다면 거래 단계가 입금 완료로 바뀌기 전에도 값이 있을 수 있습니다."
           },
           "receivedAmount": {
             "type": "integer",
@@ -12434,7 +12522,7 @@
         },
         "required": [
           "dealId",
-          "stage",
+          "status",
           "receivedAmount",
           "remainingAmount"
         ]
@@ -12881,8 +12969,8 @@
             "pattern": "^\\S+$",
             "description": "거래 ID"
           },
-          "stage": {
-            "$ref": "#/components/schemas/DealStage"
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
           },
           "invoiceAction": {
             "$ref": "#/components/schemas/InvoiceAction"
@@ -12898,8 +12986,7 @@
         },
         "required": [
           "dealId",
-          "stage",
-          "invoiceAction"
+          "status"
         ]
       },
       "SharedDocumentResponse": {
@@ -13070,8 +13157,8 @@
             "pattern": "^\\S+$",
             "description": "거래 ID"
           },
-          "stage": {
-            "$ref": "#/components/schemas/DealStage"
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
           },
           "workConfirmedAt": {
             "type": "string",
@@ -13089,7 +13176,7 @@
           "fullyPaidAt": {
             "type": "string",
             "format": "date-time",
-            "description": "전액 입금 완료 시각"
+            "description": "받은 돈이 견적서 총금액(청구 항목 포함)에 이른 시각입니다. 작업 완료 전에 전액을 받았다면 거래 단계가 입금 완료로 바뀌기 전에도 값이 있을 수 있습니다."
           },
           "receivedAmount": {
             "type": "integer",
@@ -13109,9 +13196,96 @@
         "required": [
           "payment",
           "dealId",
-          "stage",
+          "status",
           "receivedAmount",
           "remainingAmount"
+        ]
+      },
+      "SettlementListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dealId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "description": "거래 ID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "거래명"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
+          },
+          "workScheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "작업 예정 일시"
+          },
+          "paymentDueDate": {
+            "type": "string",
+            "format": "date",
+            "description": "입금 예정일"
+          },
+          "receivedAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "현재까지 받은 돈 (원)"
+          },
+          "remainingAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "현재 받을 돈 (원)"
+          },
+          "customerName": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "고객 이름. 없으면 거래명만 표시합니다."
+          },
+          "totalAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "견적 합계. 청구서가 있으면 조정 금액을 반영한 합계입니다. (원)"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "거래를 마지막으로 변경한 시각입니다."
+          },
+          "invoiceAction": {
+            "$ref": "#/components/schemas/InvoiceAction"
+          },
+          "statusChangedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "거래가 현재 상태로 바뀐 시각입니다. 한국 시간 오프셋(+09:00)을 붙여 내립니다. 상태가 바뀔 때만 갱신하며, 견적 내용 수정이나 일부 입금처럼 상태가 그대로인 변경은 바꾸지 않습니다."
+          },
+          "viewCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "현재 견적서에 기록된 열람 횟수입니다. 이력이 없으면 0입니다. 이 값으로 카드의 ‘열람 (N회)’를 표시합니다."
+          }
+        },
+        "required": [
+          "dealId",
+          "name",
+          "status",
+          "receivedAmount",
+          "remainingAmount",
+          "totalAmount",
+          "updatedAt",
+          "viewCount"
         ]
       },
       "SettlementListResponse": {
@@ -13121,7 +13295,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DealListItem"
+              "$ref": "#/components/schemas/SettlementListItem"
             },
             "minItems": 0,
             "description": "목록"
