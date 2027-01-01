@@ -218,6 +218,71 @@ class DealRepositoryTest {
         }
     }
 
+    @Nested
+    @DisplayName("상태별 작업 예정 거래 조회")
+    class FindDealsByStatusOrderedBySchedule {
+
+        @Test
+        @DisplayName("지정한 상태의 거래만 조회하고 다른 회원의 거래는 제외한다")
+        void findsDealsOfStatusAndMemberOnly() {
+            LocalDateTime at = LocalDateTime.of(2026, 12, 28, 9, 0);
+            Long mine = saveDealScheduled(businessId, "내 거래", DealStatus.ESTIMATE_CONFIRMED, at);
+            saveDealScheduled(businessId, "다른 상태", DealStatus.WORK_IN_PROGRESS, at);
+            saveDealScheduled(otherBusinessId, "남의 거래", DealStatus.ESTIMATE_CONFIRMED, at);
+
+            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED);
+
+            assertThat(rows).extracting(ScheduledDealRow::getDealId).containsExactly(mine);
+        }
+
+        @Test
+        @DisplayName("작업 예정 일시가 빠른 순으로 정렬하고 일정 미정은 마지막에 두며 같은 값은 거래 ID가 큰 순서로 정렬한다")
+        void sortsByScheduleWithUnsetLastThenDealIdDescending() {
+            Long later = saveDealScheduled(businessId, "늦음", DealStatus.ESTIMATE_CONFIRMED, LocalDateTime.of(2026, 12, 29, 14, 0));
+            Long unsetLow = saveDealScheduled(businessId, "미정 1", DealStatus.ESTIMATE_CONFIRMED, null);
+            Long earlier = saveDealScheduled(businessId, "빠름", DealStatus.ESTIMATE_CONFIRMED, LocalDateTime.of(2026, 12, 28, 9, 0));
+            Long unsetHigh = saveDealScheduled(businessId, "미정 2", DealStatus.ESTIMATE_CONFIRMED, null);
+            Long tieLow = saveDealScheduled(businessId, "동시 1", DealStatus.ESTIMATE_CONFIRMED, LocalDateTime.of(2026, 12, 29, 14, 0));
+
+            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED);
+
+            assertThat(rows).extracting(ScheduledDealRow::getDealId)
+                    .containsExactly(earlier, tieLow, later, unsetHigh, unsetLow);
+        }
+
+        @Test
+        @DisplayName("거래명, 고객명, 작업 예정 일시를 함께 조회한다")
+        void fetchesCardFields() {
+            LocalDateTime at = LocalDateTime.of(2026, 12, 28, 9, 0);
+            Long dealId = saveDealScheduled(businessId, "에어컨 1대 청소", DealStatus.ESTIMATE_CONFIRMED, at, "김고객");
+
+            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getName()).isEqualTo("에어컨 1대 청소");
+                assertThat(row.getCustomerName()).isEqualTo("김고객");
+                assertThat(row.getScheduledAt()).isEqualTo(at);
+            });
+        }
+    }
+
+    private Long saveDealScheduled(Long businessId, String name, DealStatus status, LocalDateTime scheduledAt) {
+        return saveDealScheduled(businessId, name, status, scheduledAt, "고객");
+    }
+
+    private Long saveDealScheduled(
+            Long businessId,
+            String name,
+            DealStatus status,
+            LocalDateTime scheduledAt,
+            String customerName
+    ) {
+        Deal deal = dealRepository.save(DealFixture.deal(businessId, name, status, scheduledAt, null));
+        estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), customerName, 100_000));
+        return deal.getDealId();
+    }
+
     private Long saveDealSentAt(Long businessId, String name, DealStatus status, LocalDateTime sentAt) {
         return saveDealSentAt(businessId, name, status, sentAt, "고객", 100_000);
     }

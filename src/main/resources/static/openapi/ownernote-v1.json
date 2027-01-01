@@ -2906,13 +2906,15 @@
                           "dealId": "313",
                           "name": "에어컨 1대 청소",
                           "customerName": "김고객",
-                          "workScheduledAt": "2026-12-28T09:00:00+09:00"
+                          "workScheduledAt": "2026-12-28T09:00:00+09:00",
+                          "workScheduledDayOfWeek": "MONDAY"
                         },
                         {
                           "dealId": "311",
                           "name": "보일러 점검",
                           "customerName": "김고객",
-                          "workScheduledAt": "2026-12-29T14:00:00+09:00"
+                          "workScheduledAt": "2026-12-29T14:00:00+09:00",
+                          "workScheduledDayOfWeek": "TUESDAY"
                         },
                         {
                           "dealId": "310",
@@ -12153,6 +12155,19 @@
             "type": "string",
             "format": "date-time",
             "description": "작업 예정 일시입니다. 일정을 정하지 않았으면 생략합니다."
+          },
+          "workScheduledDayOfWeek": {
+            "type": "string",
+            "enum": [
+              "MONDAY",
+              "TUESDAY",
+              "WEDNESDAY",
+              "THURSDAY",
+              "FRIDAY",
+              "SATURDAY",
+              "SUNDAY"
+            ],
+            "description": "작업 예정일의 요일입니다. 한국 날짜 기준이며 일정을 정하지 않았으면 생략합니다."
           }
         },
         "required": [

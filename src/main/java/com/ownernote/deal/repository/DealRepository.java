@@ -73,4 +73,18 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
             @Param("status") DealStatus status,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
+
+    @Query("""
+            select d.dealId as dealId, d.name as name,
+                   e.customerName as customerName, d.scheduledAt as scheduledAt
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            join Estimate e on e.dealId = d.dealId
+            where b.memberId = :memberId
+              and d.status = :status
+            order by case when d.scheduledAt is null then 1 else 0 end, d.scheduledAt asc, d.dealId desc
+            """)
+    List<ScheduledDealRow> findDealsByStatusOrderedBySchedule(
+            @Param("memberId") Long memberId,
+            @Param("status") DealStatus status);
 }

@@ -7,6 +7,8 @@ import com.ownernote.common.exception.CommonErrorCode;
 import com.ownernote.deal.controller.dto.DealListItem;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
+import com.ownernote.deal.controller.dto.EstimateConfirmedDealListItem;
+import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.repository.DealRepository;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +46,16 @@ public class DealQueryService {
                 .toList();
 
         return DealListResponse.of(items);
+    }
+
+    public EstimateConfirmedDealListResponse getEstimateConfirmedDeals(Long memberId) {
+        List<EstimateConfirmedDealListItem> items = dealRepository
+                .findDealsByStatusOrderedBySchedule(memberId, DealStatus.ESTIMATE_CONFIRMED)
+                .stream()
+                .map(row -> EstimateConfirmedDealListItem.of(row, clock.getZone()))
+                .toList();
+
+        return EstimateConfirmedDealListResponse.of(items);
     }
 
     public DealSummaryResponse getSummary(Long memberId) {

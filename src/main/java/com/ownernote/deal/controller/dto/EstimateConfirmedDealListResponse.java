@@ -6,4 +6,8 @@ public record EstimateConfirmedDealListResponse(
         List<EstimateConfirmedDealListItem> items,
         Integer totalCount
 ) {
+
+    public static EstimateConfirmedDealListResponse of(List<EstimateConfirmedDealListItem> items) {
+        return new EstimateConfirmedDealListResponse(items, items.size());
+    }
 }

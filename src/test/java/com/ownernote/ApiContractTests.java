@@ -26,6 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
@@ -139,6 +140,8 @@ class ApiContractTests {
         assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("313", "311", "310");
         assertThat(list.items().getFirst().workScheduledAt().toInstant())
                 .isEqualTo(OffsetDateTime.parse("2026-12-28T09:00:00+09:00").toInstant());
+        assertThat(list.items()).extracting(deal -> deal.workScheduledDayOfWeek())
+                .containsExactly(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, null);
         assertThat(list.items().getLast().workScheduledAt()).isNull();
     }
 

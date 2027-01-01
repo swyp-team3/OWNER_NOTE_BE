@@ -2,6 +2,7 @@ package com.ownernote.deal.controller;
 
 import com.ownernote.auth.mock.LoginMember;
 import com.ownernote.deal.controller.dto.DealListResponse;
+import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.service.DealQueryService;
@@ -32,6 +33,13 @@ public class DealController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(dealQueryService.getDeals(memberId, month, status));
+    }
+
+    @GetMapping("/estimate-confirmed")
+    public ResponseEntity<EstimateConfirmedDealListResponse> getEstimateConfirmedDeals(@LoginMember Long memberId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(dealQueryService.getEstimateConfirmedDeals(memberId));
     }
 
     @GetMapping("/summary")
