@@ -69,4 +69,45 @@ public class Deal extends BaseTimeEntity {
         deal.status = DealStatus.ESTIMATE_SENT;
         return deal;
     }
+
+    public void confirmEstimate() {
+        transitionTo(DealStatus.ESTIMATE_CONFIRMED);
+    }
+
+    public void confirmWork(LocalDateTime confirmedAt) {
+        transitionTo(DealStatus.WORK_IN_PROGRESS);
+        this.confirmedAt = confirmedAt;
+    }
+
+    public void completeWork(LocalDateTime completedAt) {
+        transitionTo(DealStatus.WORK_COMPLETED);
+        this.completedAt = completedAt;
+    }
+
+    public void sendInvoice() {
+        if (invoiceAction == InvoiceAction.SENT) {
+            throw new IllegalStateException("청구서는 한 번만 보낼 수 있습니다.");
+        }
+        transitionTo(DealStatus.PAYMENT_PENDING);
+        this.invoiceAction = InvoiceAction.SENT;
+    }
+
+    public void skipInvoice() {
+        if (status != DealStatus.WORK_COMPLETED) {
+            throw new IllegalStateException("청구 건너뛰기는 작업 완료 상태에서만 할 수 있습니다. 현재 상태: %s".formatted(status));
+        }
+        transitionTo(DealStatus.PAYMENT_PENDING);
+        this.invoiceAction = InvoiceAction.SKIPPED;
+    }
+
+    public void completePayment() {
+        transitionTo(DealStatus.PAYMENT_COMPLETED);
+    }
+
+    private void transitionTo(DealStatus target) {
+        if (!status.canTransitionTo(target)) {
+            throw new IllegalStateException("거래 상태를 %s에서 %s(으)로 바꿀 수 없습니다.".formatted(status, target));
+        }
+        this.status = target;
+    }
 }
