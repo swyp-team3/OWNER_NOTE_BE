@@ -267,6 +267,68 @@ class DealRepositoryTest {
         }
     }
 
+    @Nested
+    @DisplayName("작업 완료 미입금 거래 조회")
+    class FindWorkCompletedUnpaidDeals {
+
+        private static final LocalDate DUE = LocalDate.of(2026, 12, 30);
+
+        @Test
+        @DisplayName("작업 완료와 청구·입금 대기 거래만 조회하고 다른 상태와 다른 회원의 거래는 제외한다")
+        void findsWorkCompletedAndPaymentPendingDealsOfMemberOnly() {
+            Long workCompleted = saveUnpaid(businessId, "작업 완료", DealStatus.WORK_COMPLETED, null);
+            Long paymentPending = saveUnpaid(businessId, "입금 대기", DealStatus.PAYMENT_PENDING, DUE);
+            saveUnpaid(businessId, "작업 중", DealStatus.WORK_IN_PROGRESS, null);
+            saveUnpaid(businessId, "입금 완료", DealStatus.PAYMENT_COMPLETED, DUE);
+            saveUnpaid(otherBusinessId, "남의 거래", DealStatus.PAYMENT_PENDING, DUE);
+
+            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED);
+
+            assertThat(rows).extracting(WorkCompletedUnpaidDealRow::getDealId)
+                    .containsExactlyInAnyOrder(workCompleted, paymentPending);
+        }
+
+        @Test
+        @DisplayName("입금 예정일이 빠른 순, 예정일 미정 입금 대기, 작업 완료 순으로 정렬하고 같은 값은 거래 ID가 큰 순서로 정렬한다")
+        void sortsByDueDateThenUndecidedPaymentPendingThenWorkCompleted() {
+            Long late = saveUnpaid(businessId, "늦음", DealStatus.PAYMENT_PENDING, DUE.plusDays(5));
+            Long undecidedLow = saveUnpaid(businessId, "미정 1", DealStatus.PAYMENT_PENDING, null);
+            Long early = saveUnpaid(businessId, "빠름", DealStatus.PAYMENT_PENDING, DUE);
+            Long workCompletedDated = saveUnpaid(businessId, "작업 완료 1", DealStatus.WORK_COMPLETED, DUE.minusDays(10));
+            Long undecidedHigh = saveUnpaid(businessId, "미정 2", DealStatus.PAYMENT_PENDING, null);
+            Long tie = saveUnpaid(businessId, "동일 날짜", DealStatus.PAYMENT_PENDING, DUE);
+            Long workCompletedUndated = saveUnpaid(businessId, "작업 완료 2", DealStatus.WORK_COMPLETED, null);
+
+            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED);
+
+            assertThat(rows).extracting(WorkCompletedUnpaidDealRow::getDealId)
+                    .containsExactly(tie, early, late, undecidedHigh, undecidedLow, workCompletedUndated, workCompletedDated);
+        }
+
+        @Test
+        @DisplayName("거래명, 고객명, 상태, 입금 예정일, 견적서 합계를 함께 조회한다")
+        void fetchesCardFields() {
+            Long dealId = saveUnpaid(businessId, "보일러 점검", DealStatus.PAYMENT_PENDING, DUE);
+
+            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getName()).isEqualTo("보일러 점검");
+                assertThat(row.getCustomerName()).isEqualTo("김고객");
+                assertThat(row.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
+                assertThat(row.getPaymentDueDate()).isEqualTo(DUE);
+                assertThat(row.getTotalAmount()).isEqualTo(new Money(300_000));
+            });
+        }
+
+        private Long saveUnpaid(Long businessId, String name, DealStatus status, LocalDate paymentDueDate) {
+            Deal deal = dealRepository.save(DealFixture.deal(businessId, name, status, null, paymentDueDate));
+            estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), "김고객", 300_000));
+            return deal.getDealId();
+        }
+    }
+
     private Long saveDealScheduled(Long businessId, String name, DealStatus status, LocalDateTime scheduledAt) {
         return saveDealScheduled(businessId, name, status, scheduledAt, "고객");
     }

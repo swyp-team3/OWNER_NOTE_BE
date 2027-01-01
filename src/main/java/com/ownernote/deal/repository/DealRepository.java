@@ -87,4 +87,25 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
     List<ScheduledDealRow> findDealsByStatusOrderedBySchedule(
             @Param("memberId") Long memberId,
             @Param("status") DealStatus status);
+
+    @Query("""
+            select d.dealId as dealId, d.name as name, e.customerName as customerName,
+                   d.status as status, d.paymentDueDate as paymentDueDate, e.totalAmount as totalAmount
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            join Estimate e on e.dealId = d.dealId
+            where b.memberId = :memberId
+              and d.status in (:paymentPending, :workCompleted)
+            order by case
+                         when d.status = :paymentPending and d.paymentDueDate is not null then 0
+                         when d.status = :paymentPending then 1
+                         else 2
+                     end,
+                     case when d.status = :paymentPending then d.paymentDueDate end asc,
+                     d.dealId desc
+            """)
+    List<WorkCompletedUnpaidDealRow> findWorkCompletedUnpaidDeals(
+            @Param("memberId") Long memberId,
+            @Param("paymentPending") DealStatus paymentPending,
+            @Param("workCompleted") DealStatus workCompleted);
 }

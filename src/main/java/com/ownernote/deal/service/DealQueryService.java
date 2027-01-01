@@ -9,10 +9,18 @@ import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListItem;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
+import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListItem;
+import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
 import com.ownernote.deal.controller.dto.WorkInProgressDealListItem;
 import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.repository.DealRepository;
+import com.ownernote.deal.repository.WorkCompletedUnpaidDealRow;
+import com.ownernote.global.domain.Money;
+import com.ownernote.invoice.repository.InvoiceAdjustmentRow;
+import com.ownernote.invoice.repository.InvoiceRepository;
+import com.ownernote.payment.repository.PaymentAmountRow;
+import com.ownernote.payment.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +31,7 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -30,6 +39,8 @@ import java.util.Map;
 public class DealQueryService {
 
     private final DealRepository dealRepository;
+    private final PaymentRepository paymentRepository;
+    private final InvoiceRepository invoiceRepository;
     private final Clock clock;
 
     public DealListResponse getDeals(Long memberId, YearMonth month, DealStatus status) {
@@ -68,6 +79,39 @@ public class DealQueryService {
                 .toList();
 
         return WorkInProgressDealListResponse.of(items);
+    }
+
+    public WorkCompletedUnpaidDealListResponse getWorkCompletedUnpaidDeals(Long memberId) {
+        List<WorkCompletedUnpaidDealRow> rows = dealRepository.findWorkCompletedUnpaidDeals(
+                memberId, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED);
+        List<Long> dealIds = rows.stream().map(WorkCompletedUnpaidDealRow::getDealId).toList();
+        Map<Long, Money> receivedAmounts = sumReceivedAmounts(dealIds);
+        Map<Long, Money> adjustmentAmounts = sumAdjustmentAmounts(dealIds);
+        LocalDate today = LocalDate.now(clock);
+
+        List<WorkCompletedUnpaidDealListItem> items = rows.stream()
+                .map(row -> WorkCompletedUnpaidDealListItem.of(
+                        row,
+                        row.getTotalAmount()
+                                .plus(adjustmentAmounts.getOrDefault(row.getDealId(), Money.ZERO))
+                                .minus(receivedAmounts.getOrDefault(row.getDealId(), Money.ZERO)),
+                        today))
+                .toList();
+
+        return WorkCompletedUnpaidDealListResponse.of(items);
+    }
+
+    private Map<Long, Money> sumReceivedAmounts(List<Long> dealIds) {
+        return paymentRepository.findAmountsByDealIds(dealIds).stream()
+                .collect(Collectors.toMap(PaymentAmountRow::getDealId, PaymentAmountRow::getAmount, Money::plus));
+    }
+
+    private Map<Long, Money> sumAdjustmentAmounts(List<Long> dealIds) {
+        return invoiceRepository.findAdjustmentsByDealIds(dealIds).stream()
+                .collect(Collectors.toMap(
+                        InvoiceAdjustmentRow::getDealId,
+                        row -> new Money(row.getAdjustmentType().getSign() * row.getAmount().amount()),
+                        Money::plus));
     }
 
     public DealSummaryResponse getSummary(Long memberId) {

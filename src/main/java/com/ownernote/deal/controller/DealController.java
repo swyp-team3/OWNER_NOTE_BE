@@ -4,6 +4,7 @@ import com.ownernote.auth.mock.LoginMember;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
+import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
 import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.service.DealQueryService;
@@ -48,6 +49,13 @@ public class DealController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(dealQueryService.getWorkInProgressDeals(memberId));
+    }
+
+    @GetMapping("/work-completed-unpaid")
+    public ResponseEntity<WorkCompletedUnpaidDealListResponse> getWorkCompletedUnpaidDeals(@LoginMember Long memberId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(dealQueryService.getWorkCompletedUnpaidDeals(memberId));
     }
 
     @GetMapping("/summary")
