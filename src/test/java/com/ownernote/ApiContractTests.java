@@ -163,11 +163,11 @@ class ApiContractTests {
         JsonNode json = example(DEALS_PATH + "/summary", "get", "responses/200", "example");
         DealSummaryResponse summary = mapper.treeToValue(json, DealSummaryResponse.class);
 
-        assertThat(summary.confirmedCount()).isEqualTo(2);
+        assertThat(summary.estimateConfirmedCount()).isEqualTo(2);
         assertThat(serialize(summary)).isEqualTo(json);
-        assertThat(summary.todayWorkCount()).isEqualTo(1);
-        assertThat(summary.beforeInvoiceCount()).isEqualTo(1);
-        assertThat(summary.workCompletedCount()).isEqualTo(summary.awaitingPaymentCount() + summary.beforeInvoiceCount());
+        assertThat(summary.workInProgressScheduledTodayCount()).isEqualTo(1);
+        assertThat(summary.workCompletedBeforeInvoiceCount()).isEqualTo(1);
+        assertThat(summary.workCompletedOrPaymentPendingCount()).isEqualTo(summary.paymentPendingCount() + summary.workCompletedBeforeInvoiceCount());
     }
 
     @Test

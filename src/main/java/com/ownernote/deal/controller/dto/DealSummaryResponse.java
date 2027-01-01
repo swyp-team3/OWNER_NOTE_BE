@@ -1,13 +1,13 @@
 package com.ownernote.deal.controller.dto;
 
 public record DealSummaryResponse(
-        Integer confirmedCount,
-        Integer inProgressCount,
-        Integer workCompletedCount,
-        Integer awaitingPaymentCount,
-        Integer overdueCount,
         Boolean hasDeals,
-        Integer todayWorkCount,
-        Integer beforeInvoiceCount
+        Integer estimateConfirmedCount,
+        Integer workInProgressCount,
+        Integer workInProgressScheduledTodayCount,
+        Integer workCompletedOrPaymentPendingCount,
+        Integer workCompletedBeforeInvoiceCount,
+        Integer paymentPendingCount,
+        Integer paymentPendingOverdueCount
 ) {
 }

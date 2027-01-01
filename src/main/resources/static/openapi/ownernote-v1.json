@@ -4963,27 +4963,27 @@
                   "example": {
                     "summary": "성공 예시",
                     "value": {
-                      "confirmedCount": 2,
-                      "inProgressCount": 3,
-                      "workCompletedCount": 6,
-                      "awaitingPaymentCount": 5,
-                      "overdueCount": 1,
                       "hasDeals": true,
-                      "todayWorkCount": 1,
-                      "beforeInvoiceCount": 1
+                      "estimateConfirmedCount": 2,
+                      "workInProgressCount": 3,
+                      "workInProgressScheduledTodayCount": 1,
+                      "workCompletedOrPaymentPendingCount": 6,
+                      "workCompletedBeforeInvoiceCount": 1,
+                      "paymentPendingCount": 5,
+                      "paymentPendingOverdueCount": 1
                     }
                   },
                   "empty": {
                     "summary": "거래가 없는 홈",
                     "value": {
                       "hasDeals": false,
-                      "confirmedCount": 0,
-                      "inProgressCount": 0,
-                      "workCompletedCount": 0,
-                      "awaitingPaymentCount": 0,
-                      "overdueCount": 0,
-                      "todayWorkCount": 0,
-                      "beforeInvoiceCount": 0
+                      "estimateConfirmedCount": 0,
+                      "workInProgressCount": 0,
+                      "workInProgressScheduledTodayCount": 0,
+                      "workCompletedOrPaymentPendingCount": 0,
+                      "workCompletedBeforeInvoiceCount": 0,
+                      "paymentPendingCount": 0,
+                      "paymentPendingOverdueCount": 0
                     }
                   }
                 }
@@ -12067,62 +12067,62 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "confirmedCount": {
+          "hasDeals": {
+            "type": "boolean",
+            "description": "거래가 하나라도 있으면 true입니다. 입금 완료한 거래도 포함합니다."
+          },
+          "estimateConfirmedCount": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
             "description": "견적 확정(ESTIMATE_CONFIRMED) 상태의 거래 수입니다."
           },
-          "inProgressCount": {
+          "workInProgressCount": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
             "description": "작업 중(WORK_IN_PROGRESS)인 거래 수입니다."
           },
-          "workCompletedCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "17번 작업 완료 목록의 거래 수입니다. 받을 돈이 남은 WORK_COMPLETED와 PAYMENT_PENDING을 포함합니다."
-          },
-          "awaitingPaymentCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "청구 또는 건너뛰기 후 받을 돈이 남은 PAYMENT_PENDING 거래 수입니다."
-          },
-          "overdueCount": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 0,
-            "description": "청구·입금 대기 중 한국 날짜로 입금 예정일이 오늘보다 앞선 거래 수입니다."
-          },
-          "hasDeals": {
-            "type": "boolean",
-            "description": "거래가 하나라도 있으면 true입니다. 입금 완료한 거래도 포함합니다."
-          },
-          "todayWorkCount": {
+          "workInProgressScheduledTodayCount": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
             "description": "작업 중인 거래 중 한국 날짜 기준 작업 예정일이 오늘인 거래 수입니다."
           },
-          "beforeInvoiceCount": {
+          "workCompletedOrPaymentPendingCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "17번 작업 완료 목록의 거래 수입니다. 받을 돈이 남은 WORK_COMPLETED와 PAYMENT_PENDING을 포함합니다."
+          },
+          "workCompletedBeforeInvoiceCount": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,
             "description": "작업이 끝났고 받을 돈이 남아 있으며 청구서를 발송하거나 건너뛰기 전인 거래 수입니다. 17번 목록의 청구 전 건수입니다."
+          },
+          "paymentPendingCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "청구 또는 건너뛰기 후 받을 돈이 남은 PAYMENT_PENDING 거래 수입니다."
+          },
+          "paymentPendingOverdueCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "청구·입금 대기 중 한국 날짜로 입금 예정일이 오늘보다 앞선 거래 수입니다."
           }
         },
         "required": [
-          "confirmedCount",
-          "inProgressCount",
-          "workCompletedCount",
-          "awaitingPaymentCount",
-          "overdueCount",
           "hasDeals",
-          "todayWorkCount",
-          "beforeInvoiceCount"
+          "estimateConfirmedCount",
+          "workInProgressCount",
+          "workInProgressScheduledTodayCount",
+          "workCompletedOrPaymentPendingCount",
+          "workCompletedBeforeInvoiceCount",
+          "paymentPendingCount",
+          "paymentPendingOverdueCount"
         ]
       },
       "DealListItem": {
