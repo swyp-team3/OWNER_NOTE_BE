@@ -48,8 +48,6 @@ public class Deal extends BaseTimeEntity {
 
     private LocalDate paymentDueDate;
 
-    private LocalDateTime paidAt;
-
     @Column(nullable = false, length = 64, unique = true)
     private String shareToken;
 
