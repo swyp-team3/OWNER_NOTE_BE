@@ -1,5 +1,9 @@
 package com.ownernote.deal.controller.dto;
 
+import com.ownernote.deal.domain.DealStatus;
+
+import java.util.Map;
+
 public record DealSummaryResponse(
         Boolean hasDeals,
 
@@ -20,4 +24,28 @@ public record DealSummaryResponse(
         // paymentPendingCount 중 입금 예정일이 지난 거래 수입니다.
         Integer paymentPendingOverdueCount
 ) {
+
+    public static DealSummaryResponse of(
+            Map<DealStatus, Long> countsByStatus,
+            long workInProgressScheduledTodayCount,
+            long paymentPendingOverdueCount
+    ) {
+        int workCompletedBeforeInvoiceCount = count(countsByStatus, DealStatus.WORK_COMPLETED);
+        int paymentPendingCount = count(countsByStatus, DealStatus.PAYMENT_PENDING);
+
+        return new DealSummaryResponse(
+                !countsByStatus.isEmpty(),
+                count(countsByStatus, DealStatus.ESTIMATE_CONFIRMED),
+                count(countsByStatus, DealStatus.WORK_IN_PROGRESS),
+                Math.toIntExact(workInProgressScheduledTodayCount),
+                workCompletedBeforeInvoiceCount + paymentPendingCount,
+                workCompletedBeforeInvoiceCount,
+                paymentPendingCount,
+                Math.toIntExact(paymentPendingOverdueCount)
+        );
+    }
+
+    private static int count(Map<DealStatus, Long> countsByStatus, DealStatus status) {
+        return Math.toIntExact(countsByStatus.getOrDefault(status, 0L));
+    }
 }

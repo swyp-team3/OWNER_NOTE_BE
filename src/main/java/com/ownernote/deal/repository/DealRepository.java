@@ -1,0 +1,53 @@
+package com.ownernote.deal.repository;
+
+import com.ownernote.deal.domain.Deal;
+import com.ownernote.deal.domain.DealStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public interface DealRepository extends JpaRepository<Deal, Long> {
+
+    @Query("""
+            select d.status as status, count(d) as dealCount
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            where b.memberId = :memberId
+            group by d.status
+            """)
+    List<DealStatusCount> countByStatus(@Param("memberId") Long memberId);
+
+    @Query("""
+            select count(d)
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            where b.memberId = :memberId
+              and d.status = :status
+              and d.scheduledAt >= :from
+              and d.scheduledAt < :to
+            """)
+    long countScheduledBetween(
+            @Param("memberId") Long memberId,
+            @Param("status") DealStatus status,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to
+    );
+
+    @Query("""
+            select count(d)
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            where b.memberId = :memberId
+              and d.status = :status
+              and d.paymentDueDate < :date
+            """)
+    long countPaymentDueBefore(
+            @Param("memberId") Long memberId,
+            @Param("status") DealStatus status,
+            @Param("date") LocalDate date
+    );
+}
