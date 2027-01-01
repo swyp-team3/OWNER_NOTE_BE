@@ -5,6 +5,9 @@ import com.ownernote.deal.controller.dto.CompleteWorkResponse;
 import com.ownernote.deal.controller.dto.DealDetailResponse;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
+import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
+import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
+import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.controller.dto.WorkCompletionInvoiceChoice;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.estimate.controller.dto.CreateDealRequest;
@@ -104,28 +107,19 @@ class ApiContractTests {
     void showCardFieldsWithoutClientSort() throws IOException {
         JsonNode operation = specification().path("paths").path(DEALS_PATH).path("get");
         assertThat(operation.path("parameters")).extracting(param -> param.path("name").asString())
-                .containsExactly("view", "month", "status", "page", "size");
+                .containsExactly("month", "status", "page", "size");
 
         JsonNode all = example(DEALS_PATH, "get", "responses/200", "all");
         DealListResponse allDeals = mapper.treeToValue(all, DealListResponse.class);
         assertThat(serialize(allDeals)).isEqualTo(all);
         assertThat(serialize(allDeals).at("/items/0").propertyNames())
                 .containsExactlyInAnyOrder("dealId", "name", "status", "statusDate", "customerName", "totalAmount");
-
-        JsonNode scheduled = example(DEALS_PATH, "get", "responses/200", "example");
-        DealListResponse list = mapper.treeToValue(scheduled, DealListResponse.class);
-        var deal = list.items().getFirst();
-        assertThat(deal.statusDate()).isEqualTo(LocalDate.of(2026, 12, 28));
-
-        JsonNode unset = example(DEALS_PATH, "get", "responses/200", "unsetWorkDate");
-        DealListResponse unsetList = mapper.treeToValue(unset, DealListResponse.class);
-        assertThat(serialize(unsetList).at("/items/0").has("statusDate")).isFalse();
     }
 
     @Test
     @DisplayName("전체 목록은 yyyy-MM 형식의 month로 조회하고 미래 월 요청은 400 예시로 안내한다")
     void listDealsByMonth() throws IOException {
-        JsonNode month = specification().path("paths").path(DEALS_PATH).path("get").path("parameters").get(1);
+        JsonNode month = specification().path("paths").path(DEALS_PATH).path("get").path("parameters").get(0);
         assertThat(month.path("name").asString()).isEqualTo("month");
         assertThat(month.path("required").asBoolean()).isFalse();
         assertThat(month.path("schema").path("pattern").asString()).isEqualTo("^\\d{4}-(0[1-9]|1[0-2])$");
@@ -136,15 +130,43 @@ class ApiContractTests {
     }
 
     @Test
-    @DisplayName("같은 확정 거래도 전체 목록과 견적 확정 화면에서 서로 다른 순서로 표시한다")
-    void distinguishAllAndConfirmedListOrder() throws IOException {
-        JsonNode all = example(DEALS_PATH, "get", "responses/200", "allConfirmed");
-        JsonNode confirmed = example(DEALS_PATH, "get", "responses/200", "confirmed");
-        DealListResponse byActivity = mapper.treeToValue(all, DealListResponse.class);
-        DealListResponse bySchedule = mapper.treeToValue(confirmed, DealListResponse.class);
+    @DisplayName("견적 확정 목록은 작업 예정일순으로 표시하고 일정 미정은 마지막에 둔다")
+    void listConfirmedDealsByWorkSchedule() throws IOException {
+        JsonNode json = example(DEALS_PATH + "/estimate-confirmed", "get", "responses/200", "example");
+        EstimateConfirmedDealListResponse list = mapper.treeToValue(json, EstimateConfirmedDealListResponse.class);
 
-        assertThat(byActivity.items()).extracting(deal -> deal.dealId()).containsExactly("310", "311", "313");
-        assertThat(bySchedule.items()).extracting(deal -> deal.dealId()).containsExactly("313", "311", "310");
+        assertThat(list.totalCount()).isEqualTo(list.items().size());
+        assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("313", "311", "310");
+        assertThat(list.items().getFirst().workScheduledAt().toInstant())
+                .isEqualTo(OffsetDateTime.parse("2026-12-28T09:00:00+09:00").toInstant());
+        assertThat(list.items().getLast().workScheduledAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("작업 중 목록은 작업 예정일순으로 표시하고 일정 미정은 마지막에 둔다")
+    void listInProgressDealsByWorkSchedule() throws IOException {
+        JsonNode json = example(DEALS_PATH + "/work-in-progress", "get", "responses/200", "example");
+        WorkInProgressDealListResponse list = mapper.treeToValue(json, WorkInProgressDealListResponse.class);
+
+        assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("301", "302", "308");
+        assertThat(list.items().getFirst().workScheduledAt().toInstant())
+                .isEqualTo(OffsetDateTime.parse("2026-12-28T10:00:00+09:00").toInstant());
+        assertThat(list.items().getLast().workScheduledAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("작업 완료 목록은 입금 예정일의 D-day를 보내고 예정일 미정이면 날짜와 D-day를 생략한다")
+    void listWorkCompletedUnpaidDealsWithDDay() throws IOException {
+        JsonNode json = example(DEALS_PATH + "/work-completed-unpaid", "get", "responses/200", "example");
+        WorkCompletedUnpaidDealListResponse list = mapper.treeToValue(json, WorkCompletedUnpaidDealListResponse.class);
+
+        assertThat(serialize(list)).isEqualTo(json);
+        assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("316", "315", "314", "319");
+        assertThat(list.items()).extracting(deal -> deal.paymentDueDateUndecided())
+                .containsExactly(false, false, true, true);
+        assertThat(list.items()).extracting(deal -> deal.dDay()).containsExactly(0, 3, null, null);
+        assertThat(list.items().get(3).status()).isEqualTo(DealStatus.WORK_COMPLETED);
+        assertThat(list.items().get(3).paymentDueDate()).isNull();
     }
 
     @Test
