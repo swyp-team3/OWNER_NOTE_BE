@@ -30,6 +30,7 @@ import java.time.YearMonth;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.CACHE_CONTROL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -221,6 +222,13 @@ class DealIntegrationTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                     .andExpect(jsonPath("$.error.details[0].field").value("month"));
+        }
+
+        @Test
+        @DisplayName("지원하지 않는 HTTP 메서드는 500이 아니라 스프링의 기본 오류 상태로 응답한다")
+        void doesNotTurnUnsupportedMethodInto500() throws Exception {
+            mockMvc.perform(post(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isMethodNotAllowed());
         }
 
         @Test

@@ -2,13 +2,13 @@ package com.ownernote.auth.mock;
 
 import com.ownernote.common.controller.dto.ErrorDetail;
 import com.ownernote.common.controller.dto.ErrorResponse;
+import com.ownernote.common.exception.CommonErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.MDC;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.servlet.HandlerInterceptor;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,8 +29,6 @@ public class MockAuthInterceptor implements HandlerInterceptor {
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String MOCK_TOKEN_PREFIX = "mock-";
     private static final String REQUEST_ID_MDC_KEY = "requestId";
-    private static final String UNAUTHENTICATED_CODE = "UNAUTHENTICATED";
-    private static final String UNAUTHENTICATED_MESSAGE = "다시 로그인해 주세요.";
 
     private final JsonMapper jsonMapper;
 
@@ -71,13 +69,13 @@ public class MockAuthInterceptor implements HandlerInterceptor {
 
     private void writeUnauthenticated(HttpServletResponse response) throws IOException {
         ErrorDetail detail = new ErrorDetail(
-                UNAUTHENTICATED_CODE,
-                UNAUTHENTICATED_MESSAGE,
+                CommonErrorCode.UNAUTHENTICATED.code(),
+                CommonErrorCode.UNAUTHENTICATED.message(),
                 MDC.get(REQUEST_ID_MDC_KEY),
-                false,
+                CommonErrorCode.UNAUTHENTICATED.retryable(),
                 List.of());
 
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
+        response.setStatus(CommonErrorCode.UNAUTHENTICATED.status().value());
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());

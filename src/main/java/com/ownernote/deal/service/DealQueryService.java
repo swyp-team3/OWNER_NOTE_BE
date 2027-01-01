@@ -1,6 +1,9 @@
 package com.ownernote.deal.service;
 
-import com.ownernote.common.exception.InvalidRequestException;
+import com.ownernote.common.controller.dto.FieldError;
+import com.ownernote.common.controller.dto.FieldErrorCode;
+import com.ownernote.common.exception.BusinessException;
+import com.ownernote.common.exception.CommonErrorCode;
 import com.ownernote.deal.controller.dto.DealListItem;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
@@ -29,7 +32,9 @@ public class DealQueryService {
         YearMonth thisMonth = YearMonth.now(clock);
         YearMonth targetMonth = month == null ? thisMonth : month;
         if (targetMonth.isAfter(thisMonth)) {
-            throw new InvalidRequestException("month", "이번 달 다음 달은 조회할 수 없습니다.");
+            throw new BusinessException(
+                    CommonErrorCode.VALIDATION_FAILED,
+                    List.of(new FieldError("month", FieldErrorCode.INVALID_VALUE)));
         }
 
         List<DealListItem> items = dealRepository
