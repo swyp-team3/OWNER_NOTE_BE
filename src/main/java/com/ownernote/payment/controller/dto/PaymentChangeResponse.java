@@ -1,7 +1,7 @@
 package com.ownernote.payment.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.ownernote.deal.controller.dto.DealStage;
+import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.invoice.controller.dto.InvoiceAction;
 
 import java.time.OffsetDateTime;
@@ -13,7 +13,7 @@ import java.time.OffsetDateTime;
 public record PaymentChangeResponse(
         PaymentResponse payment,
         String dealId,
-        DealStage stage,
+        DealStatus status,
         OffsetDateTime workConfirmedAt,
         OffsetDateTime workCompletedAt,
         InvoiceAction invoiceAction,

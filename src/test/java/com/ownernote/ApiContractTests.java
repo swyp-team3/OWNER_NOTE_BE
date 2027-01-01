@@ -4,9 +4,9 @@ import com.ownernote.deal.controller.dto.CompleteWorkRequest;
 import com.ownernote.deal.controller.dto.CompleteWorkResponse;
 import com.ownernote.deal.controller.dto.DealDetailResponse;
 import com.ownernote.deal.controller.dto.DealListResponse;
-import com.ownernote.deal.controller.dto.DealStage;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.controller.dto.WorkCompletionInvoiceChoice;
+import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.estimate.controller.dto.CreateDealRequest;
 import com.ownernote.estimate.controller.dto.EstimateParseResult;
 import com.ownernote.estimate.controller.dto.SharedDocumentResponse;
@@ -85,7 +85,7 @@ class ApiContractTests {
     void completeWorkAndSkipInvoice() throws IOException {
         CompleteWorkResponse response = completeWorkExample("skip", WorkCompletionInvoiceChoice.SKIP_INVOICE);
 
-        assertThat(response.stage()).isEqualTo(DealStage.AWAITING_PAYMENT);
+        assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
         assertThat(response.invoiceAction()).isEqualTo(InvoiceAction.SKIPPED);
         assertThat(response.remainingAmount()).isPositive();
     }
@@ -95,7 +95,7 @@ class ApiContractTests {
     void completeWorkBeforeWritingInvoice() throws IOException {
         CompleteWorkResponse response = completeWorkExample("prepare", WorkCompletionInvoiceChoice.PREPARE_INVOICE);
 
-        assertThat(response.stage()).isEqualTo(DealStage.WORK_COMPLETED);
+        assertThat(response.status()).isEqualTo(DealStatus.WORK_COMPLETED);
         assertThat(serialize(response).has("invoiceAction")).isFalse();
     }
 
@@ -104,7 +104,7 @@ class ApiContractTests {
     void closeAlreadyPaidDeal() throws IOException {
         CompleteWorkResponse response = completeWorkExample("paid", WorkCompletionInvoiceChoice.ALREADY_PAID);
 
-        assertThat(response.stage()).isEqualTo(DealStage.PAID);
+        assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
         assertThat(response.invoiceAction()).isEqualTo(InvoiceAction.NOT_REQUIRED);
         assertThat(response.remainingAmount()).isZero();
         assertThat(response.fullyPaidAt()).isNotNull();
@@ -112,10 +112,10 @@ class ApiContractTests {
 
     @Test
     @DisplayName("거래 목록은 정렬 값을 받지 않고 단계의 날짜를 마지막 수정 시각과 구분한다")
-    void showStageDateWithoutClientSort() throws IOException {
+    void showStatusDateWithoutClientSort() throws IOException {
         JsonNode operation = specification().path("paths").path(DEALS_PATH).path("get");
         assertThat(operation.path("parameters")).extracting(param -> param.path("name").asString())
-                .containsExactly("view", "stage", "page", "size");
+                .containsExactly("view", "status", "page", "size");
 
         JsonNode all = example(DEALS_PATH, "get", "responses/200", "all");
         DealListResponse allDeals = mapper.treeToValue(all, DealListResponse.class);
@@ -124,12 +124,12 @@ class ApiContractTests {
         JsonNode scheduled = example(DEALS_PATH, "get", "responses/200", "example");
         DealListResponse list = mapper.treeToValue(scheduled, DealListResponse.class);
         var deal = list.items().getFirst();
-        assertThat(deal.stageDate()).isEqualTo(LocalDate.of(2026, 12, 28));
+        assertThat(deal.statusDate()).isEqualTo(LocalDate.of(2026, 12, 28));
         assertThat(deal.updatedAt().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 27));
 
         JsonNode unset = example(DEALS_PATH, "get", "responses/200", "unsetWorkDate");
         DealListResponse unsetList = mapper.treeToValue(unset, DealListResponse.class);
-        assertThat(serialize(unsetList).at("/items/0").has("stageDate")).isFalse();
+        assertThat(serialize(unsetList).at("/items/0").has("statusDate")).isFalse();
     }
 
     @Test
@@ -153,7 +153,7 @@ class ApiContractTests {
 
         assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("316", "315", "314", "319");
         assertThat(list.items().get(2).paymentDueDate()).isNull();
-        assertThat(list.items().getLast().stage()).isEqualTo(DealStage.WORK_COMPLETED);
+        assertThat(list.items().getLast().status()).isEqualTo(DealStatus.WORK_COMPLETED);
         assertThat(list.items().getLast().paymentDueDate()).isEqualTo(list.items().getFirst().paymentDueDate());
     }
 
@@ -247,7 +247,7 @@ class ApiContractTests {
 
         JsonNode sent = example(DEAL_DETAIL_PATH + "/invoice", "post", "responses/200", "additionalCharge");
         SendInvoiceResponse issued = mapper.treeToValue(sent, SendInvoiceResponse.class);
-        assertThat(issued.stage()).isEqualTo(DealStage.AWAITING_PAYMENT);
+        assertThat(issued.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
         assertThat(issued.invoiceAction()).isEqualTo(InvoiceAction.SENT);
         assertThat(issued.invoice().receivedAmountAtIssue()).isEqualTo(prepaid.receivedAmount());
         assertThat(issued.invoice().remainingAmount()).isEqualTo(estimate.invoiceAmount());
