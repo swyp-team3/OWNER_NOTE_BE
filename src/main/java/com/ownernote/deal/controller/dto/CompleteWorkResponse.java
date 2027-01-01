@@ -13,7 +13,6 @@ public record CompleteWorkResponse(
         OffsetDateTime workConfirmedAt,
         OffsetDateTime workCompletedAt,
         InvoiceAction invoiceAction,
-        OffsetDateTime fullyPaidAt,
         Long receivedAmount,
         Long remainingAmount
 ) {

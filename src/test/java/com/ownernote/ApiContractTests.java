@@ -100,17 +100,6 @@ class ApiContractTests {
     }
 
     @Test
-    @DisplayName("전액을 받았다면 작업 완료와 함께 거래를 종료한다")
-    void closeAlreadyPaidDeal() throws IOException {
-        CompleteWorkResponse response = completeWorkExample("paid", WorkCompletionInvoiceChoice.ALREADY_PAID);
-
-        assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
-        assertThat(response.invoiceAction()).isEqualTo(InvoiceAction.NOT_REQUIRED);
-        assertThat(response.remainingAmount()).isZero();
-        assertThat(response.fullyPaidAt()).isNotNull();
-    }
-
-    @Test
     @DisplayName("거래 목록은 정렬 값을 받지 않고 단계의 날짜를 마지막 수정 시각과 구분한다")
     void showStatusDateWithoutClientSort() throws IOException {
         JsonNode operation = specification().path("paths").path(DEALS_PATH).path("get");

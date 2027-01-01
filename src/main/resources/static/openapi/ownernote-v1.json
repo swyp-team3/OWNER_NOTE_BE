@@ -5431,7 +5431,7 @@
         ],
         "operationId": "completeWork",
         "summary": "작업 완료 및 청구 방법 선택",
-        "description": "P0 · 로그인\n\n작업일이 없어도 완료할 수 있습니다. 받을 돈이 남아 있으면 청구서를 보낼지 건너뛸지 선택한 뒤 호출합니다. 선택하지 않고 닫으면 요청을 보내지 않고 작업 중으로 남습니다.\n\n- `SKIP_INVOICE` · ‘청구서 없이 넘어가기’를 누르면 작업 완료 시각과 청구 건너뛰기를 한 번에 저장합니다. 청구서는 만들지 않고 입금 대기로 전환합니다. 받을 돈 목록에 남습니다.\n- `PREPARE_INVOICE` · 작업 완료 후 청구서 작성 화면으로 이동합니다. 작성 중 나와도 작업 완료 상태를 유지합니다. 실제 발송은 청구서 발송 API에서 처리합니다.\n- `ALREADY_PAID` · 전액을 받았다면 선택 화면 없이 이 값으로 요청합니다. 작업을 완료하고 거래를 종료합니다.\n\n서버에서 거래 상태와 잔액을 확인하고 한 트랜잭션에서 처리합니다. 실패하면 작업 완료 시각과 청구 처리 결과 모두 저장하지 않습니다. 처리 결과가 바뀌기 전에 같은 선택으로 재시도하면 처음 기록한 완료 시각과 처리 결과를 반환합니다.",
+        "description": "P0 · 로그인\n\n작업일이 없어도 완료할 수 있습니다. 청구서를 보낼지 건너뛸지 선택한 뒤 호출합니다. 선택하지 않고 닫으면 요청을 보내지 않고 작업 중으로 남습니다.\n\n- `SKIP_INVOICE` · ‘청구서 없이 넘어가기’를 누르면 작업 완료 시각과 청구 건너뛰기를 한 번에 저장합니다. 청구서는 만들지 않고 입금 대기로 전환합니다. 받을 돈 목록에 남습니다.\n- `PREPARE_INVOICE` · 작업 완료 후 청구서 작성 화면으로 이동합니다. 작성 중 나와도 작업 완료 상태를 유지합니다. 실제 발송은 청구서 발송 API에서 처리합니다.\n\n전액을 받아 입금 완료가 된 거래는 작업 완료를 요청할 수 없습니다. 서버에서 거래 상태를 확인하고 한 트랜잭션에서 처리합니다. 실패하면 작업 완료 시각과 청구 처리 결과 모두 저장하지 않습니다. 처리 결과가 바뀌기 전에 같은 선택으로 재시도하면 처음 기록한 완료 시각과 처리 결과를 반환합니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5475,19 +5475,6 @@
                       "receivedAmount": 50000,
                       "remainingAmount": 110000,
                       "workCompletedAt": "2026-12-28T16:00:00+09:00"
-                    }
-                  },
-                  "paid": {
-                    "summary": "전액 입금 후 바로 완료",
-                    "value": {
-                      "dealId": "301",
-                      "status": "PAYMENT_COMPLETED",
-                      "workConfirmedAt": "2026-12-27T18:10:00+09:00",
-                      "receivedAmount": 160000,
-                      "remainingAmount": 0,
-                      "workCompletedAt": "2026-12-28T16:00:00+09:00",
-                      "invoiceAction": "NOT_REQUIRED",
-                      "fullyPaidAt": "2026-12-28T16:00:00+09:00"
                     }
                   }
                 }
@@ -5613,7 +5600,7 @@
             }
           },
           "409": {
-            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.\n\nBALANCE_CHANGED · 남은 돈과 선택한 청구 방법이 맞지 않습니다. 거래를 다시 조회해 주세요.",
+            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5635,18 +5622,6 @@
                         "code": "INVALID_DEAL_STATUS",
                         "message": "현재 거래 단계에서는 처리할 수 없어요.",
                         "requestId": "req_example_28_409",
-                        "retryable": false,
-                        "details": []
-                      }
-                    }
-                  },
-                  "balanceChanged": {
-                    "summary": "거래 조회 후 잔액이 달라진 경우",
-                    "value": {
-                      "error": {
-                        "code": "BALANCE_CHANGED",
-                        "message": "남은 금액이 달라졌어요. 거래를 다시 확인해 주세요.",
-                        "requestId": "req_example_28_balance_changed",
                         "retryable": false,
                         "details": []
                       }
@@ -5690,12 +5665,6 @@
                   "value": {
                     "invoiceChoice": "PREPARE_INVOICE"
                   }
-                },
-                "paid": {
-                  "summary": "전액 입금 후 바로 완료",
-                  "value": {
-                    "invoiceChoice": "ALREADY_PAID"
-                  }
                 }
               }
             }
@@ -5710,7 +5679,7 @@
         ],
         "operationId": "getInvoiceContext",
         "summary": "청구서 작성 데이터",
-        "description": "범위 확인 · 로그인\n\n확정 견적서와 받은 돈, 남은 돈, 입금 예정일을 조회합니다. 전액을 받고 작업을 완료했으며 발행한 청구서가 없는 거래(PAYMENT_COMPLETED, NOT_REQUIRED)에서도 추가로 받을 금액을 청구할 수 있습니다.",
+        "description": "범위 확인 · 로그인\n\n확정 견적서와 받은 돈, 남은 돈, 입금 예정일을 조회합니다. 전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5969,7 +5938,7 @@
         ],
         "operationId": "previewInvoice",
         "summary": "청구서 미리보기",
-        "description": "범위 확인 · 로그인\n\n견적 합계에 추가 금액을 더하고 차감액과 이미 받은 돈을 빼서 청구금액을 계산합니다. 추가 금액의 부가세는 견적서와 같은 방식으로 계산합니다. 조정 방향은 adjustmentType으로 정하고 수량과 단가는 양수로 입력합니다.\n\n전액을 받고 작업을 완료했으며 발행한 청구서가 없는 거래(PAYMENT_COMPLETED, NOT_REQUIRED)에서도 추가로 받을 금액을 청구할 수 있습니다. 추가 청구금액은 견적 합계에 조정 금액을 반영한 뒤 이미 받은 전액을 뺀 값입니다.",
+        "description": "범위 확인 · 로그인\n\n견적 합계에 추가 금액을 더하고 차감액과 이미 받은 돈을 빼서 청구금액을 계산합니다. 추가 금액의 부가세는 견적서와 같은 방식으로 계산합니다. 조정 방향은 adjustmentType으로 정하고 수량과 단가는 양수로 입력합니다.\n\n전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 추가 청구금액은 견적 합계에 조정 금액을 반영한 뒤 이미 받은 전액을 뺀 값입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -6281,7 +6250,7 @@
         ],
         "operationId": "sendInvoice",
         "summary": "청구서 발송 요청",
-        "description": "범위 확인 · 로그인\n\n작업을 완료한 거래에서 청구서를 실제로 보낼 때 호출합니다. 일반 청구는 PREPARE_INVOICE로 작업 완료 후 진행합니다. 청구서와 조정 항목을 저장하고 기존 거래 링크로 공유합니다. 보내기 버튼을 누르면 청구·입금 대기로 전환합니다. 청구금액이 0원이면 발송 없이 거래를 종료합니다.\n\nreceivedAmountAtIssue와 invoiceAmount는 발송 당시 금액입니다. 이후 입금 내역이 바뀌면 receivedAmount와 remainingAmount를 다시 계산합니다. 입금 예정일은 선택입니다. 발송 전 견적이나 입금 내역이 바뀌면 금액을 다시 확인합니다.\n\n전액을 받고 작업을 완료했으며 발행한 청구서가 없는 거래(PAYMENT_COMPLETED, NOT_REQUIRED)에서도 추가로 받을 금액을 청구할 수 있습니다. 작업 완료 요청을 다시 보낼 필요는 없습니다. 추가로 받을 돈이 있으면 같은 거래와 공유 링크를 유지하고 청구·입금 대기로 전환합니다. 이전 입금 기록과 작업 완료 시각은 유지합니다.",
+        "description": "범위 확인 · 로그인\n\n작업을 완료한 거래, 또는 전액을 받아 입금 완료가 된 거래에서 청구서를 실제로 보낼 때 호출합니다. 일반 청구는 PREPARE_INVOICE로 작업 완료 후 진행합니다. 청구서와 조정 항목을 저장하고 기존 거래 링크로 공유합니다. 보내기 버튼을 누르면 청구·입금 대기로 전환합니다. 청구금액이 0원이면 발송 없이 거래를 종료합니다.\n\nreceivedAmountAtIssue와 invoiceAmount는 발송 당시 금액입니다. 이후 입금 내역이 바뀌면 receivedAmount와 remainingAmount를 다시 계산합니다. 입금 예정일은 선택입니다. 발송 전 견적이나 입금 내역이 바뀌면 금액을 다시 확인합니다.\n\n전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 작업 완료 요청을 다시 보낼 필요는 없습니다. 추가로 받을 돈이 있으면 같은 거래와 공유 링크를 유지하고 청구·입금 대기로 전환합니다. 이전 입금 기록은 유지하고, 작업 완료 시각이 있으면 그대로 둡니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -6349,8 +6318,7 @@
                     "summary": "청구액이 0원인 경우",
                     "value": {
                       "dealId": "301",
-                      "status": "PAYMENT_COMPLETED",
-                      "invoiceAction": "NOT_REQUIRED"
+                      "status": "PAYMENT_COMPLETED"
                     }
                   },
                   "additionalCharge": {
@@ -7649,7 +7617,7 @@
         ],
         "operationId": "recordPayment",
         "summary": "입금 기록",
-        "description": "P0 · 로그인\n\n계약금과 잔금을 같은 방식으로 기록합니다. 금액은 0원 초과, 남은 돈 이하입니다. 날짜를 생략하면 한국 시간 기준 오늘로 기록하며 미래 날짜는 허용하지 않습니다.\n\n작업 중 전액을 받아도 작업 완료 전까지는 작업 중입니다. 작업이 끝난 뒤 전액을 받으면 정산 목록에서 빠집니다.",
+        "description": "P0 · 로그인\n\n계약금과 잔금을 같은 방식으로 기록합니다. 금액은 0원 초과, 남은 돈 이하입니다. 날짜를 생략하면 한국 시간 기준 오늘로 기록하며 미래 날짜는 허용하지 않습니다.\n\n받은 돈이 견적서 총금액(청구 항목 포함)에 이르면 작업 완료 여부와 관계없이 거래가 입금 완료로 바뀝니다. 작업 중에 전액을 받으면 작업 완료 없이 거래를 종료하며, 이후에는 작업 완료를 요청할 수 없습니다. 입금 완료가 된 거래는 정산 목록에서 빠집니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -7688,8 +7656,8 @@
                       "remainingAmount": 110000
                     }
                   },
-                  "fullBeforeCompletion": {
-                    "summary": "작업 중 전액 입금",
+                  "fullPayment": {
+                    "summary": "작업 중 전액 입금으로 거래 종료",
                     "value": {
                       "payment": {
                         "paymentId": "701",
@@ -7698,8 +7666,9 @@
                         "paymentMethod": "BANK_TRANSFER"
                       },
                       "dealId": "301",
-                      "status": "WORK_IN_PROGRESS",
+                      "status": "PAYMENT_COMPLETED",
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
+                      "fullyPaidAt": "2026-12-27T19:00:00+09:00",
                       "receivedAmount": 160000,
                       "remainingAmount": 0
                     }
@@ -10095,10 +10064,9 @@
             "type": "string",
             "enum": [
               "SKIP_INVOICE",
-              "PREPARE_INVOICE",
-              "ALREADY_PAID"
+              "PREPARE_INVOICE"
             ],
-            "description": "청구서 없이 넘어가기, 청구서 작성, 전액 입금 후 완료 중 하나를 보냅니다."
+            "description": "청구서 없이 넘어가기 또는 청구서 작성 중 하나를 보냅니다."
           }
         }
       },
@@ -10127,11 +10095,6 @@
           },
           "invoiceAction": {
             "$ref": "#/components/schemas/InvoiceAction"
-          },
-          "fullyPaidAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "전액 입금 완료 시각"
           },
           "receivedAmount": {
             "type": "integer",
@@ -10171,11 +10134,6 @@
               "remainingAmount": {
                 "minimum": 1
               }
-            },
-            "not": {
-              "required": [
-                "fullyPaidAt"
-              ]
             }
           },
           {
@@ -10189,36 +10147,9 @@
               }
             },
             "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "invoiceAction"
-                  ]
-                },
-                {
-                  "required": [
-                    "fullyPaidAt"
-                  ]
-                }
+              "required": [
+                "invoiceAction"
               ]
-            }
-          },
-          {
-            "title": "전액 입금",
-            "required": [
-              "invoiceAction",
-              "fullyPaidAt"
-            ],
-            "properties": {
-              "status": {
-                "const": "PAYMENT_COMPLETED"
-              },
-              "invoiceAction": {
-                "const": "NOT_REQUIRED"
-              },
-              "remainingAmount": {
-                "const": 0
-              }
             }
           }
         ]
@@ -10794,10 +10725,9 @@
         "type": "string",
         "enum": [
           "SENT",
-          "SKIPPED",
-          "NOT_REQUIRED"
+          "SKIPPED"
         ],
-        "description": "SENT 발송, SKIPPED 건너뜀, NOT_REQUIRED 청구할 돈 없음"
+        "description": "SENT 발송, SKIPPED 건너뜀"
       },
       "EstimateStatus": {
         "type": "string",
@@ -12898,8 +12828,7 @@
         },
         "required": [
           "dealId",
-          "status",
-          "invoiceAction"
+          "status"
         ]
       },
       "SharedDocumentResponse": {
