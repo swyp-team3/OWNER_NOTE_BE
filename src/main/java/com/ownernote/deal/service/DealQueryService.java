@@ -55,7 +55,7 @@ public class DealQueryService {
         List<DealListItem> items = dealRepository
                 .findMonthlyDeals(memberId, status, targetMonth.atDay(1).atStartOfDay(), targetMonth.plusMonths(1).atDay(1).atStartOfDay())
                 .stream()
-                .map(DealListItem::from)
+                .map(row -> DealListItem.from(row, clock.getZone()))
                 .toList();
 
         return DealListResponse.of(items);

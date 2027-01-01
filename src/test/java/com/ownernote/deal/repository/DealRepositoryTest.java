@@ -10,7 +10,6 @@ import com.ownernote.estimate.repository.EstimateSendHistoryRepository;
 import com.ownernote.global.domain.Money;
 import com.ownernote.support.DealFixture;
 import com.ownernote.support.EstimateFixture;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -37,9 +36,6 @@ class DealRepositoryTest {
 
     @Autowired
     private DealRepository dealRepository;
-
-    @Autowired
-    private EntityManager entityManager;
 
     @Autowired
     private EstimateRepository estimateRepository;
@@ -200,21 +196,26 @@ class DealRepositoryTest {
         }
 
         @Test
-        @DisplayName("최근 수정한 거래부터 정렬하고 수정 시각이 같으면 거래 ID가 큰 순서로 정렬한다")
-        void sortsByUpdatedAtDescendingThenDealIdDescending() {
-            Long oldest = saveDealSentAt(businessId, "가장 오래됨", DealStatus.ESTIMATE_SENT, FROM);
-            Long newest = saveDealSentAt(businessId, "가장 최근", DealStatus.ESTIMATE_SENT, FROM);
-            Long tieLow = saveDealSentAt(businessId, "동시 수정 1", DealStatus.ESTIMATE_SENT, FROM);
-            Long tieHigh = saveDealSentAt(businessId, "동시 수정 2", DealStatus.ESTIMATE_SENT, FROM);
-            entityManager.flush();
-            changeUpdatedAt(oldest, LocalDateTime.of(2026, 12, 1, 9, 0));
-            changeUpdatedAt(newest, LocalDateTime.of(2026, 12, 20, 9, 0));
-            changeUpdatedAt(tieLow, LocalDateTime.of(2026, 12, 10, 9, 0));
-            changeUpdatedAt(tieHigh, LocalDateTime.of(2026, 12, 10, 9, 0));
+        @DisplayName("상태가 최근에 바뀐 거래부터 정렬한다")
+        void sortsByStatusChangedAtDescending() {
+            Long oldest = saveDealStatusChangedAt(businessId, "가장 오래됨", FROM, LocalDateTime.of(2026, 12, 1, 9, 0));
+            Long newest = saveDealStatusChangedAt(businessId, "가장 최근", FROM, LocalDateTime.of(2026, 12, 20, 9, 0));
+            Long middle = saveDealStatusChangedAt(businessId, "중간", FROM, LocalDateTime.of(2026, 12, 10, 9, 0));
 
             var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
 
-            assertThat(rows).extracting(DealListRow::getDealId).containsExactly(newest, tieHigh, tieLow, oldest);
+            assertThat(rows).extracting(DealListRow::getDealId).containsExactly(newest, middle, oldest);
+        }
+
+        @Test
+        @DisplayName("상태 변경 일시를 함께 조회한다")
+        void fetchesStatusChangedAt() {
+            LocalDateTime changedAt = LocalDateTime.of(2026, 12, 15, 23, 30);
+            saveDealStatusChangedAt(businessId, "거래", FROM, changedAt);
+
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+
+            assertThat(rows).singleElement().satisfies(row -> assertThat(row.getStatusChangedAt()).isEqualTo(changedAt));
         }
     }
 
@@ -363,19 +364,19 @@ class DealRepositoryTest {
         return deal.getDealId();
     }
 
+    private Long saveDealStatusChangedAt(Long businessId, String name, LocalDateTime sentAt, LocalDateTime statusChangedAt) {
+        Deal deal = dealRepository.save(DealFixture.deal(businessId, name, DealStatus.ESTIMATE_SENT, null, null, statusChangedAt));
+        Estimate estimate = estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), "고객", 100_000));
+        estimateSendHistoryRepository.save(EstimateFixture.sendHistory(estimate.getEstimateId(), sentAt));
+        return deal.getDealId();
+    }
+
     private void sendAgain(Long dealId, LocalDateTime sentAt) {
         Estimate estimate = estimateRepository.findAll().stream()
                 .filter(found -> found.getDealId().equals(dealId))
                 .findFirst()
                 .orElseThrow();
         estimateSendHistoryRepository.save(EstimateFixture.sendHistory(estimate.getEstimateId(), sentAt));
-    }
-
-    private void changeUpdatedAt(Long dealId, LocalDateTime updatedAt) {
-        entityManager.createNativeQuery("update deal set updated_at = ?1 where deal_id = ?2")
-                .setParameter(1, updatedAt)
-                .setParameter(2, dealId)
-                .executeUpdate();
     }
 
     private void saveDeal(Long businessId, DealStatus status, LocalDateTime scheduledAt, LocalDate paymentDueDate) {

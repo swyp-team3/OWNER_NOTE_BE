@@ -2650,7 +2650,7 @@
         ],
         "operationId": "listDeals",
         "summary": "전체 거래 목록",
-        "description": "P0 · 로그인\n\n22번 전체 목록입니다. month로 고른 달(생략하면 이번 달)에 견적서를 처음 보낸 거래를 최근 활동순(updatedAt 내림차순)으로 조회합니다. status로 상태를 골라도 순서는 같고, 같은 값은 거래 ID 내림차순입니다. 한 달 치를 모두 반환하며 page와 size는 사용하지 않습니다. 날짜는 한국 시간 기준이고, 이번 달 다음 달을 month로 보내면 400으로 거절합니다. totalCount는 조회 조건에 맞는 전체 거래 수입니다.",
+        "description": "P0 · 로그인\n\n22번 전체 목록입니다. month로 고른 달(생략하면 이번 달)에 견적서를 처음 보낸 거래를 최근 활동순(거래 상태가 바뀐 시각의 내림차순)으로 조회합니다. 견적 내용 수정이나 일부 입금처럼 상태가 그대로인 변경은 순서에 영향을 주지 않습니다. status로 상태를 골라도 순서는 같습니다. 한 달 치를 모두 반환하며 page와 size는 사용하지 않습니다. 날짜는 한국 시간 기준이고, 이번 달 다음 달을 month로 보내면 400으로 거절합니다. totalCount는 조회 조건에 맞는 전체 거래 수입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -2680,20 +2680,20 @@
                       "totalCount": 2,
                       "items": [
                         {
-                          "dealId": "318",
-                          "name": "욕실 실리콘 재시공",
-                          "status": "ESTIMATE_VIEWED",
-                          "customerName": "김고객",
-                          "totalAmount": 160000,
-                          "statusDate": "2026-12-27"
-                        },
-                        {
                           "dealId": "312",
                           "name": "입주 청소",
                           "status": "ESTIMATE_SENT",
                           "customerName": "김고객",
                           "totalAmount": 160000,
-                          "statusDate": "2026-12-28"
+                          "statusChangedAt": "2026-12-28T09:10:00+09:00"
+                        },
+                        {
+                          "dealId": "318",
+                          "name": "욕실 실리콘 재시공",
+                          "status": "ESTIMATE_VIEWED",
+                          "customerName": "김고객",
+                          "totalAmount": 160000,
+                          "statusChangedAt": "2026-12-27T18:10:00+09:00"
                         }
                       ]
                     }
@@ -2710,7 +2710,7 @@
                           "status": "ESTIMATE_CONFIRMED",
                           "customerName": "김고객",
                           "totalAmount": 160000,
-                          "statusDate": "2026-12-28"
+                          "statusChangedAt": "2026-12-28T15:20:00+09:00"
                         },
                         {
                           "dealId": "311",
@@ -2718,7 +2718,7 @@
                           "status": "ESTIMATE_CONFIRMED",
                           "customerName": "김고객",
                           "totalAmount": 160000,
-                          "statusDate": "2026-12-28"
+                          "statusChangedAt": "2026-12-28T10:05:00+09:00"
                         },
                         {
                           "dealId": "313",
@@ -2726,7 +2726,7 @@
                           "status": "ESTIMATE_CONFIRMED",
                           "customerName": "김고객",
                           "totalAmount": 160000,
-                          "statusDate": "2026-12-27"
+                          "statusChangedAt": "2026-12-27T14:30:00+09:00"
                         }
                       ]
                     }
@@ -8462,7 +8462,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "statusDate": "2026-12-25",
+                          "statusChangedAt": "2026-12-25T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         },
@@ -8477,7 +8477,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "statusDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -8512,7 +8512,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "statusDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         },
@@ -8527,7 +8527,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "statusDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -8562,7 +8562,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "statusDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -8597,7 +8597,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "statusDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         },
@@ -8612,7 +8612,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "statusDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -8647,7 +8647,7 @@
                           "customerName": "김고객",
                           "totalAmount": 160000,
                           "updatedAt": "2026-12-27T18:10:00+09:00",
-                          "statusDate": "2026-12-27",
+                          "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
                           "invoiceAction": "SENT"
                         }
@@ -12078,10 +12078,10 @@
           "status": {
             "$ref": "#/components/schemas/DealStatus"
           },
-          "statusDate": {
+          "statusChangedAt": {
             "type": "string",
-            "format": "date",
-            "description": "현재 단계의 카드에 표시할 날짜입니다. 한국 시간 기준입니다. ESTIMATE_SENT는 첫 발송 요청일, ESTIMATE_VIEWED는 첫 열람일, ESTIMATE_CONFIRMED는 수락·직접 확정일, WORK_IN_PROGRESS는 작업 예정일, WORK_COMPLETED는 작업 완료일, PAYMENT_PENDING은 청구서 발송 요청일 또는 건너뛴 날, PAYMENT_COMPLETED는 전액 입금 완료일입니다. 해당 날짜를 정하지 않았거나 기록이 없으면 생략합니다."
+            "format": "date-time",
+            "description": "거래가 현재 상태로 바뀐 시각입니다. 한국 시간 오프셋(+09:00)을 붙여 내립니다. 상태가 바뀔 때만 갱신하며, 견적 내용 수정이나 일부 입금처럼 상태가 그대로인 변경은 바꾸지 않습니다."
           },
           "customerName": {
             "type": "string",
@@ -12101,6 +12101,7 @@
           "dealId",
           "name",
           "status",
+          "statusChangedAt",
           "totalAmount"
         ]
       },
@@ -13272,10 +13273,10 @@
           "invoiceAction": {
             "$ref": "#/components/schemas/InvoiceAction"
           },
-          "statusDate": {
+          "statusChangedAt": {
             "type": "string",
-            "format": "date",
-            "description": "현재 단계의 카드에 표시할 날짜입니다. 한국 시간 기준입니다. ESTIMATE_SENT는 첫 발송 요청일, ESTIMATE_VIEWED는 첫 열람일, ESTIMATE_CONFIRMED는 수락·직접 확정일, WORK_IN_PROGRESS는 작업 예정일, WORK_COMPLETED는 작업 완료일, PAYMENT_PENDING은 청구서 발송 요청일 또는 건너뛴 날, PAYMENT_COMPLETED는 전액 입금 완료일입니다. 해당 날짜를 정하지 않았거나 기록이 없으면 생략합니다."
+            "format": "date-time",
+            "description": "거래가 현재 상태로 바뀐 시각입니다. 한국 시간 오프셋(+09:00)을 붙여 내립니다. 상태가 바뀔 때만 갱신하며, 견적 내용 수정이나 일부 입금처럼 상태가 그대로인 변경은 바꾸지 않습니다."
           },
           "viewCount": {
             "type": "integer",

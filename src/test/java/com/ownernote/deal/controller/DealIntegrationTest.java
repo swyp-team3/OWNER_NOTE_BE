@@ -257,27 +257,21 @@ class DealIntegrationTest {
             Long businessId = saveBusiness(1L);
             LocalDateTime sentAt = YearMonth.now(clock).atDay(1).atTime(9, 0);
             for (DealStatus dealStatus : DealStatus.values()) {
-                if (dealStatus == DealStatus.ESTIMATE_VIEWED) {
-                    continue;
-                }
                 saveDealSentAt(businessId, dealStatus.name(), dealStatus, sentAt);
             }
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.totalCount").value(DealStatus.values().length - 1));
+                    .andExpect(jsonPath("$.totalCount").value(DealStatus.values().length));
         }
 
         @ParameterizedTest
-        @EnumSource(value = DealStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "ESTIMATE_VIEWED")
+        @EnumSource(DealStatus.class)
         @DisplayName("status를 지정하면 그 상태의 거래만 반환한다")
         void filtersByStatus(DealStatus target) throws Exception {
             Long businessId = saveBusiness(1L);
             LocalDateTime sentAt = YearMonth.now(clock).atDay(1).atTime(9, 0);
             for (DealStatus dealStatus : DealStatus.values()) {
-                if (dealStatus == DealStatus.ESTIMATE_VIEWED) {
-                    continue;
-                }
                 saveDealSentAt(businessId, dealStatus.name(), dealStatus, sentAt);
             }
 
@@ -305,27 +299,44 @@ class DealIntegrationTest {
         }
 
         @Test
-        @DisplayName("최근 수정한 거래부터 정렬하고 수정 시각이 같으면 거래 ID가 큰 순서로 정렬한다")
-        void sortsByUpdatedAtDescendingThenDealIdDescending() throws Exception {
+        @DisplayName("상태가 최근에 바뀐 거래부터 정렬한다")
+        void sortsByStatusChangedAtDescending() throws Exception {
             Long businessId = saveBusiness(1L);
             LocalDateTime sentAt = YearMonth.now(clock).atDay(1).atTime(9, 0);
-            Long oldest = saveDealSentAt(businessId, "가장 오래됨", DealStatus.ESTIMATE_SENT, sentAt);
-            Long newest = saveDealSentAt(businessId, "가장 최근", DealStatus.ESTIMATE_SENT, sentAt);
-            Long tieLow = saveDealSentAt(businessId, "동시 수정 1", DealStatus.ESTIMATE_SENT, sentAt);
-            Long tieHigh = saveDealSentAt(businessId, "동시 수정 2", DealStatus.ESTIMATE_SENT, sentAt);
-
-            entityManager.flush();
-
-            changeUpdatedAt(oldest, LocalDateTime.of(2026, 12, 1, 9, 0));
-            changeUpdatedAt(newest, LocalDateTime.of(2026, 12, 20, 9, 0));
-            changeUpdatedAt(tieLow, LocalDateTime.of(2026, 12, 10, 9, 0));
-            changeUpdatedAt(tieHigh, LocalDateTime.of(2026, 12, 10, 9, 0));
+            Long oldest = saveDealStatusChangedAt(businessId, "가장 오래됨", sentAt, LocalDateTime.of(2026, 12, 1, 9, 0));
+            Long newest = saveDealStatusChangedAt(businessId, "가장 최근", sentAt, LocalDateTime.of(2026, 12, 20, 9, 0));
+            Long middle = saveDealStatusChangedAt(businessId, "중간", sentAt, LocalDateTime.of(2026, 12, 10, 9, 0));
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.items[0].dealId").value(newest.toString()))
-                    .andExpect(jsonPath("$.items[1].dealId").value(tieHigh.toString()))
-                    .andExpect(jsonPath("$.items[2].dealId").value(tieLow.toString()))
-                    .andExpect(jsonPath("$.items[3].dealId").value(oldest.toString()));
+                    .andExpect(jsonPath("$.items[1].dealId").value(middle.toString()))
+                    .andExpect(jsonPath("$.items[2].dealId").value(oldest.toString()));
+        }
+
+        @Test
+        @DisplayName("상태가 그대로인 수정은 정렬 순서에 영향을 주지 않는다")
+        void ignoresChangesThatKeepStatus() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDateTime sentAt = YearMonth.now(clock).atDay(1).atTime(9, 0);
+            Long older = saveDealStatusChangedAt(businessId, "상태가 먼저 바뀜", sentAt, LocalDateTime.of(2026, 12, 1, 9, 0));
+            Long newer = saveDealStatusChangedAt(businessId, "상태가 나중에 바뀜", sentAt, LocalDateTime.of(2026, 12, 20, 9, 0));
+            entityManager.flush();
+            changeUpdatedAt(older, LocalDateTime.of(2026, 12, 25, 9, 0));
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[0].dealId").value(newer.toString()))
+                    .andExpect(jsonPath("$.items[1].dealId").value(older.toString()));
+        }
+
+        @Test
+        @DisplayName("statusChangedAt으로 현재 상태로 바뀐 시각을 한국 시간 오프셋과 함께 반환한다")
+        void returnsStatusChangedAtWithOffset() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDateTime sentAt = YearMonth.now(clock).atDay(1).atTime(9, 0);
+            saveDealStatusChangedAt(businessId, "거래", sentAt, LocalDateTime.of(2026, 12, 15, 23, 30));
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[0].statusChangedAt").value("2026-12-15T23:30:00+09:00"));
         }
 
         @Test
@@ -722,6 +733,13 @@ class DealIntegrationTest {
     ) {
         Deal deal = dealRepository.save(DealFixture.deal(businessId, name, status, null, null));
         Estimate estimate = estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), customerName, totalAmount));
+        estimateSendHistoryRepository.save(EstimateFixture.sendHistory(estimate.getEstimateId(), sentAt));
+        return deal.getDealId();
+    }
+
+    private Long saveDealStatusChangedAt(Long businessId, String name, LocalDateTime sentAt, LocalDateTime statusChangedAt) {
+        Deal deal = dealRepository.save(DealFixture.deal(businessId, name, DealStatus.ESTIMATE_SENT, null, null, statusChangedAt));
+        Estimate estimate = estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), "고객", 100_000));
         estimateSendHistoryRepository.save(EstimateFixture.sendHistory(estimate.getEstimateId(), sentAt));
         return deal.getDealId();
     }

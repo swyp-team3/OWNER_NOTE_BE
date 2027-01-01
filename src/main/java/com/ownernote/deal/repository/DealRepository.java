@@ -53,6 +53,7 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
 
     @Query("""
             select d.dealId as dealId, d.name as name, d.status as status,
+                   d.statusChangedAt as statusChangedAt,
                    e.customerName as customerName, e.totalAmount as totalAmount
             from Deal d
             join Business b on d.businessId = b.businessId
@@ -66,7 +67,7 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
                   group by sentEstimate.dealId
                   having min(h.sendRequestedAt) >= :from and min(h.sendRequestedAt) < :to
               )
-            order by d.updatedAt desc, d.dealId desc
+            order by d.statusChangedAt desc
             """)
     List<DealListRow> findMonthlyDeals(
             @Param("memberId") Long memberId,

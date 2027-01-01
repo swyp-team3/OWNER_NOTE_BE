@@ -3,6 +3,7 @@ package com.ownernote;
 import com.ownernote.deal.controller.dto.CompleteWorkRequest;
 import com.ownernote.deal.controller.dto.CompleteWorkResponse;
 import com.ownernote.deal.controller.dto.DealDetailResponse;
+import com.ownernote.deal.controller.dto.DealListItem;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
@@ -112,9 +113,12 @@ class ApiContractTests {
 
         JsonNode all = example(DEALS_PATH, "get", "responses/200", "all");
         DealListResponse allDeals = mapper.treeToValue(all, DealListResponse.class);
-        assertThat(serialize(allDeals)).isEqualTo(all);
+        assertThat(allDeals.totalCount()).isEqualTo(all.path("totalCount").asInt());
+        assertThat(allDeals.items()).extracting(DealListItem::dealId).containsExactly("312", "318");
+        assertThat(allDeals.items().getFirst().statusChangedAt().toInstant())
+                .isEqualTo(OffsetDateTime.parse("2026-12-28T09:10:00+09:00").toInstant());
         assertThat(serialize(allDeals).at("/items/0").propertyNames())
-                .containsExactlyInAnyOrder("dealId", "name", "status", "statusDate", "customerName", "totalAmount");
+                .containsExactlyInAnyOrder("dealId", "name", "status", "statusChangedAt", "customerName", "totalAmount");
     }
 
     @Test

@@ -44,6 +44,9 @@ public class Deal extends BaseTimeEntity {
 
     private LocalDateTime completedAt;
 
+    @Column(nullable = false)
+    private LocalDateTime statusChangedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private InvoiceAction invoiceAction;
@@ -59,7 +62,8 @@ public class Deal extends BaseTimeEntity {
             String name,
             LocalDateTime scheduledAt,
             LocalDate paymentDueDate,
-            String shareToken
+            String shareToken,
+            LocalDateTime statusChangedAt
     ) {
         Deal deal = new Deal();
         deal.businessId = businessId;
@@ -69,51 +73,57 @@ public class Deal extends BaseTimeEntity {
         deal.paymentDueDate = paymentDueDate;
         deal.shareToken = shareToken;
         deal.status = DealStatus.ESTIMATE_SENT;
+        deal.statusChangedAt = statusChangedAt;
         return deal;
     }
 
-    public void confirmEstimate() {
-        transitionTo(DealStatus.ESTIMATE_CONFIRMED);
+    public void viewEstimate(LocalDateTime viewedAt) {
+        transitionTo(DealStatus.ESTIMATE_VIEWED, viewedAt);
+    }
+
+    public void confirmEstimate(LocalDateTime changedAt) {
+        transitionTo(DealStatus.ESTIMATE_CONFIRMED, changedAt);
     }
 
     public void confirmWork(LocalDateTime confirmedAt) {
-        transitionTo(DealStatus.WORK_IN_PROGRESS);
+        transitionTo(DealStatus.WORK_IN_PROGRESS, confirmedAt);
         this.confirmedAt = confirmedAt;
     }
 
     public void completeWork(LocalDateTime completedAt) {
-        transitionTo(DealStatus.WORK_COMPLETED);
+        transitionTo(DealStatus.WORK_COMPLETED, completedAt);
         this.completedAt = completedAt;
     }
 
-    public void sendInvoice() {
+    public void sendInvoice(LocalDateTime changedAt) {
         if (invoiceAction == InvoiceAction.SENT) {
             throw new BusinessException(DealErrorCode.INVOICE_ALREADY_ISSUED, "청구서는 한 번만 보낼 수 있습니다.");
         }
-        transitionTo(DealStatus.PAYMENT_PENDING);
+        transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
         this.invoiceAction = InvoiceAction.SENT;
     }
 
-    public void skipInvoice() {
+    public void skipInvoice(LocalDateTime changedAt) {
         if (status != DealStatus.WORK_COMPLETED) {
             throw new BusinessException(
                     DealErrorCode.INVALID_DEAL_STATUS,
                     "청구 건너뛰기는 작업 완료 상태에서만 할 수 있습니다. 현재 상태: %s".formatted(status));
         }
-        transitionTo(DealStatus.PAYMENT_PENDING);
+        transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
         this.invoiceAction = InvoiceAction.SKIPPED;
     }
 
-    public void completePayment() {
-        transitionTo(DealStatus.PAYMENT_COMPLETED);
+    public void completePayment(LocalDateTime changedAt) {
+        transitionTo(DealStatus.PAYMENT_COMPLETED, changedAt);
     }
 
-    private void transitionTo(DealStatus target) {
+    private void transitionTo(DealStatus target, LocalDateTime changedAt) {
         if (!status.canTransitionTo(target)) {
             throw new BusinessException(
                     DealErrorCode.INVALID_DEAL_STATUS,
                     "거래 상태를 %s에서 %s(으)로 바꿀 수 없습니다.".formatted(status, target));
         }
         this.status = target;
+        this.statusChangedAt = changedAt;
     }
 }

@@ -27,6 +27,109 @@ class DealTest {
         assertThat(deal.getInvoiceAction()).isNull();
     }
 
+    @Test
+    @DisplayName("거래를 만들면 넘긴 시각을 상태 변경 일시로 기록한다")
+    void recordsGivenTimeAsStatusChangedAt() {
+        Deal deal = newDeal();
+
+        assertThat(deal.getStatusChangedAt()).isEqualTo(NOW);
+    }
+
+    @Nested
+    @DisplayName("견적 열람")
+    class ViewEstimate {
+
+        @Test
+        @DisplayName("보낸 거래를 고객 열람으로 바꾼다")
+        void movesSentDealToViewed() {
+            Deal deal = newDeal();
+
+            deal.viewEstimate(NOW.plusMinutes(5));
+
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.ESTIMATE_VIEWED);
+        }
+
+        @Test
+        @DisplayName("고객 열람 거래를 견적 확정으로 바꿀 수 있다")
+        void confirmsViewedDeal() {
+            Deal deal = newDeal();
+            deal.viewEstimate(NOW.plusMinutes(5));
+
+            deal.confirmEstimate(NOW.plusMinutes(10));
+
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.ESTIMATE_CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("견적 확정 이후 거래는 고객 열람으로 바꿀 수 없다")
+        void rejectsViewAfterConfirmed() {
+            Deal deal = confirmedDeal();
+
+            assertBusinessError(() -> deal.viewEstimate(NOW), DealErrorCode.INVALID_DEAL_STATUS);
+        }
+    }
+
+    @Nested
+    @DisplayName("상태 변경 일시")
+    class StatusChangedAt {
+
+        @Test
+        @DisplayName("상태가 바뀔 때마다 그 시각으로 갱신한다")
+        void updatesOnEveryTransition() {
+            Deal deal = newDeal();
+
+            deal.viewEstimate(NOW.plusMinutes(1));
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusMinutes(1));
+
+            deal.confirmEstimate(NOW.plusMinutes(2));
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusMinutes(2));
+
+            deal.confirmWork(NOW.plusMinutes(3));
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusMinutes(3));
+
+            deal.completeWork(NOW.plusMinutes(4));
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusMinutes(4));
+
+            deal.sendInvoice(NOW.plusMinutes(5));
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusMinutes(5));
+
+            deal.completePayment(NOW.plusMinutes(6));
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusMinutes(6));
+        }
+
+        @Test
+        @DisplayName("청구를 건너뛴 시각도 상태 변경 일시로 기록한다")
+        void recordsSkipInvoiceTime() {
+            Deal deal = workCompletedDeal();
+
+            deal.skipInvoice(NOW.plusMinutes(5));
+
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusMinutes(5));
+        }
+
+        @Test
+        @DisplayName("바꿀 수 없는 상태로 바꾸려 하면 상태 변경 일시를 유지한다")
+        void keepsWhenTransitionIsRejected() {
+            Deal deal = newDeal();
+
+            assertBusinessError(() -> deal.confirmWork(NOW.plusMinutes(5)), DealErrorCode.INVALID_DEAL_STATUS);
+
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW);
+        }
+
+        @Test
+        @DisplayName("입금 완료 뒤 추가 청구서를 보내면 상태 변경 일시만 갱신하고 작업 완료 일시는 유지한다")
+        void keepsCompletedAtOnAdditionalInvoice() {
+            Deal deal = workCompletedDeal();
+            deal.completePayment(NOW.plusHours(1));
+
+            deal.sendInvoice(NOW.plusHours(2));
+
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusHours(2));
+            assertThat(deal.getCompletedAt()).isEqualTo(NOW);
+        }
+    }
+
     @Nested
     @DisplayName("견적 확정")
     class ConfirmEstimate {
@@ -36,7 +139,7 @@ class DealTest {
         void confirmsSentDeal() {
             Deal deal = newDeal();
 
-            deal.confirmEstimate();
+            deal.confirmEstimate(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.ESTIMATE_CONFIRMED);
         }
@@ -46,7 +149,7 @@ class DealTest {
         void rejectsConfirmedDeal() {
             Deal deal = confirmedDeal();
 
-            assertBusinessError(deal::confirmEstimate, DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> deal.confirmEstimate(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
     }
 
@@ -108,7 +211,7 @@ class DealTest {
         void sendsInvoice() {
             Deal deal = workCompletedDeal();
 
-            deal.sendInvoice();
+            deal.sendInvoice(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
             assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SENT);
@@ -119,7 +222,7 @@ class DealTest {
         void skipsInvoice() {
             Deal deal = workCompletedDeal();
 
-            deal.skipInvoice();
+            deal.skipInvoice(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
             assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SKIPPED);
@@ -130,17 +233,17 @@ class DealTest {
         void rejectsDealNotCompleted() {
             Deal deal = workInProgressDeal();
 
-            assertBusinessError(deal::sendInvoice, DealErrorCode.INVALID_DEAL_STATUS);
-            assertBusinessError(deal::skipInvoice, DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> deal.sendInvoice(NOW), DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> deal.skipInvoice(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
 
         @Test
         @DisplayName("입금 완료된 거래에 추가로 청구서를 보내면 청구/입금대기로 돌아가고 작업 완료 일시는 유지한다")
         void sendsAdditionalInvoiceAfterPaymentCompleted() {
             Deal deal = workCompletedDeal();
-            deal.completePayment();
+            deal.completePayment(NOW);
 
-            deal.sendInvoice();
+            deal.sendInvoice(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
             assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SENT);
@@ -151,10 +254,10 @@ class DealTest {
         @DisplayName("청구서를 건너뛰고 입금 완료된 거래는 추가로 청구서를 보낼 수 있다")
         void sendsInvoiceAfterSkippedAndPaid() {
             Deal deal = workCompletedDeal();
-            deal.skipInvoice();
-            deal.completePayment();
+            deal.skipInvoice(NOW);
+            deal.completePayment(NOW);
 
-            deal.sendInvoice();
+            deal.sendInvoice(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
             assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SENT);
@@ -164,10 +267,10 @@ class DealTest {
         @DisplayName("청구서를 이미 보낸 거래는 입금 완료 후에도 다시 보낼 수 없다")
         void rejectsSecondInvoiceAfterSent() {
             Deal deal = workCompletedDeal();
-            deal.sendInvoice();
-            deal.completePayment();
+            deal.sendInvoice(NOW);
+            deal.completePayment(NOW);
 
-            assertBusinessError(deal::sendInvoice, DealErrorCode.INVOICE_ALREADY_ISSUED);
+            assertBusinessError(() -> deal.sendInvoice(NOW), DealErrorCode.INVOICE_ALREADY_ISSUED);
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
         }
 
@@ -175,19 +278,19 @@ class DealTest {
         @DisplayName("입금 완료된 거래는 청구서를 건너뛸 수 없다")
         void rejectsSkipAfterPaymentCompleted() {
             Deal deal = workCompletedDeal();
-            deal.completePayment();
+            deal.completePayment(NOW);
 
-            assertBusinessError(deal::skipInvoice, DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> deal.skipInvoice(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
 
         @Test
         @DisplayName("이미 청구 처리한 거래는 다시 처리할 수 없다")
         void rejectsDealAlreadyHandled() {
             Deal deal = workCompletedDeal();
-            deal.skipInvoice();
+            deal.skipInvoice(NOW);
 
-            assertBusinessError(deal::sendInvoice, DealErrorCode.INVALID_DEAL_STATUS);
-            assertBusinessError(deal::skipInvoice, DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> deal.sendInvoice(NOW), DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> deal.skipInvoice(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
     }
 
@@ -199,9 +302,9 @@ class DealTest {
         @DisplayName("청구/입금대기 거래를 입금 완료로 바꾼다")
         void completesPaymentOfPendingDeal() {
             Deal deal = workCompletedDeal();
-            deal.skipInvoice();
+            deal.skipInvoice(NOW);
 
-            deal.completePayment();
+            deal.completePayment(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
         }
@@ -211,7 +314,7 @@ class DealTest {
         void completesPaymentOfWorkCompletedDeal() {
             Deal deal = workCompletedDeal();
 
-            deal.completePayment();
+            deal.completePayment(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
         }
@@ -221,7 +324,7 @@ class DealTest {
         void completesPaymentOfConfirmedDeal() {
             Deal deal = confirmedDeal();
 
-            deal.completePayment();
+            deal.completePayment(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
             assertThat(deal.getCompletedAt()).isNull();
@@ -232,7 +335,7 @@ class DealTest {
         void completesPaymentOfDealInProgress() {
             Deal deal = workInProgressDeal();
 
-            deal.completePayment();
+            deal.completePayment(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
             assertThat(deal.getCompletedAt()).isNull();
@@ -243,14 +346,14 @@ class DealTest {
         void rejectsUnconfirmedDeal() {
             Deal deal = newDeal();
 
-            assertBusinessError(deal::completePayment, DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> deal.completePayment(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
 
         @Test
         @DisplayName("입금 완료된 거래는 작업 완료 처리할 수 없다")
         void rejectsWorkCompletionAfterPaymentCompleted() {
             Deal deal = workInProgressDeal();
-            deal.completePayment();
+            deal.completePayment(NOW);
 
             assertBusinessError(() -> deal.completeWork(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
@@ -262,12 +365,12 @@ class DealTest {
     }
 
     private Deal newDeal() {
-        return Deal.create(1L, null, "거래", NOW.plusDays(1), LocalDate.of(2027, 1, 10), "share-token");
+        return Deal.create(1L, null, "거래", NOW.plusDays(1), LocalDate.of(2027, 1, 10), "share-token", NOW);
     }
 
     private Deal confirmedDeal() {
         Deal deal = newDeal();
-        deal.confirmEstimate();
+        deal.confirmEstimate(NOW);
         return deal;
     }
 

@@ -28,38 +28,52 @@ public final class DealFixture {
             LocalDateTime scheduledAt,
             LocalDate paymentDueDate
     ) {
-        Deal deal = Deal.create(businessId, null, name, scheduledAt, paymentDueDate, UUID.randomUUID().toString());
-        advanceTo(deal, status);
+        return deal(businessId, name, status, scheduledAt, paymentDueDate, TRANSITION_AT);
+    }
+
+    /**
+     * 모든 상태 전이를 changedAt에 한 것으로 만들어 마지막 상태 변경 일시가 changedAt이 된다.
+     */
+    public static Deal deal(
+            Long businessId,
+            String name,
+            DealStatus status,
+            LocalDateTime scheduledAt,
+            LocalDate paymentDueDate,
+            LocalDateTime changedAt
+    ) {
+        Deal deal = Deal.create(businessId, null, name, scheduledAt, paymentDueDate, UUID.randomUUID().toString(), changedAt);
+        advanceTo(deal, status, changedAt);
         return deal;
     }
 
-    private static void advanceTo(Deal deal, DealStatus status) {
+    private static void advanceTo(Deal deal, DealStatus status, LocalDateTime at) {
         switch (status) {
             case ESTIMATE_SENT -> {
             }
-            case ESTIMATE_VIEWED -> throw new UnsupportedOperationException("ESTIMATE_VIEWED로 바꾸는 전이 메서드가 아직 없다.");
-            case ESTIMATE_CONFIRMED -> deal.confirmEstimate();
+            case ESTIMATE_VIEWED -> deal.viewEstimate(at);
+            case ESTIMATE_CONFIRMED -> deal.confirmEstimate(at);
             case WORK_IN_PROGRESS -> {
-                deal.confirmEstimate();
-                deal.confirmWork(TRANSITION_AT);
+                deal.confirmEstimate(at);
+                deal.confirmWork(at);
             }
             case WORK_COMPLETED -> {
-                deal.confirmEstimate();
-                deal.confirmWork(TRANSITION_AT);
-                deal.completeWork(TRANSITION_AT);
+                deal.confirmEstimate(at);
+                deal.confirmWork(at);
+                deal.completeWork(at);
             }
             case PAYMENT_PENDING -> {
-                deal.confirmEstimate();
-                deal.confirmWork(TRANSITION_AT);
-                deal.completeWork(TRANSITION_AT);
-                deal.skipInvoice();
+                deal.confirmEstimate(at);
+                deal.confirmWork(at);
+                deal.completeWork(at);
+                deal.skipInvoice(at);
             }
             case PAYMENT_COMPLETED -> {
-                deal.confirmEstimate();
-                deal.confirmWork(TRANSITION_AT);
-                deal.completeWork(TRANSITION_AT);
-                deal.skipInvoice();
-                deal.completePayment();
+                deal.confirmEstimate(at);
+                deal.confirmWork(at);
+                deal.completeWork(at);
+                deal.skipInvoice(at);
+                deal.completePayment(at);
             }
         }
     }
