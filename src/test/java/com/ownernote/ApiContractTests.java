@@ -124,7 +124,7 @@ class ApiContractTests {
     void showCardFieldsWithoutClientSort() throws IOException {
         JsonNode operation = specification().path("paths").path(DEALS_PATH).path("get");
         assertThat(operation.path("parameters")).extracting(param -> param.path("name").asString())
-                .containsExactly("month", "status", "page", "size");
+                .containsExactly("month", "status");
 
         JsonNode all = example(DEALS_PATH, "get", "responses/200", "all");
         DealListResponse allDeals = mapper.treeToValue(all, DealListResponse.class);

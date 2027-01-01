@@ -2650,7 +2650,7 @@
         ],
         "operationId": "listDeals",
         "summary": "전체 거래 목록",
-        "description": "P0 · 로그인\n\n22번 전체 목록입니다. month로 고른 달(생략하면 이번 달)에 견적서를 처음 보낸 거래를 최근 활동순(거래 상태가 바뀐 시각의 내림차순)으로 조회합니다. 견적 내용 수정이나 일부 입금처럼 상태가 그대로인 변경은 순서에 영향을 주지 않습니다. status로 상태를 골라도 순서는 같습니다. 한 달 치를 모두 반환하며 page와 size는 사용하지 않습니다. 날짜는 한국 시간 기준이고, 이번 달 다음 달을 month로 보내면 400으로 거절합니다. totalCount는 조회 조건에 맞는 전체 거래 수입니다.",
+        "description": "P0 · 로그인\n\n22번 전체 목록입니다. month로 고른 달(생략하면 이번 달)에 견적서를 처음 보낸 거래를 최근 활동순(거래 상태가 바뀐 시각의 내림차순)으로 조회합니다. 견적 내용 수정이나 일부 입금처럼 상태가 그대로인 변경은 순서에 영향을 주지 않습니다. status로 상태를 골라도 순서는 같습니다. 한 달 치를 모두 반환합니다. 날짜는 한국 시간 기준이고, 이번 달 다음 달을 month로 보내면 400으로 거절합니다. totalCount는 조회 조건에 맞는 전체 거래 수입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -2675,7 +2675,7 @@
                 "examples": {
                   "all": {
                     "summary": "전체 목록 · 최근 활동순",
-                    "description": "month 생략(이번 달). 한 달 치를 모두 반환하므로 page와 size를 사용하지 않습니다.",
+                    "description": "month 생략(이번 달). 한 달 치를 모두 반환합니다.",
                     "value": {
                       "totalCount": 2,
                       "items": [
@@ -2751,15 +2751,20 @@
                   "$ref": "#/components/schemas/ErrorResponse"
                 },
                 "examples": {
-                  "example": {
-                    "summary": "입력 내용을 확인해 주세요.",
+                  "invalidStatus": {
+                    "summary": "status가 허용된 거래 상태가 아님",
                     "value": {
                       "error": {
                         "code": "VALIDATION_FAILED",
                         "message": "입력 내용을 확인해 주세요.",
-                        "requestId": "req_example_24_400",
+                        "requestId": "req_example_invalid_status",
                         "retryable": false,
-                        "details": []
+                        "details": [
+                          {
+                            "field": "status",
+                            "code": "INVALID_VALUE"
+                          }
+                        ]
                       }
                     }
                   },
@@ -2827,7 +2832,7 @@
               "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
             },
             "example": "2026-12",
-            "description": "전체 목록(ALL)에서만 사용하는 조회 월(yyyy-MM)입니다. 견적서를 처음 보낸 날이 이 달(한국 시간)인 거래를 조회합니다. 생략하면 이번 달입니다. 이번 달 다음 달은 조회할 수 없습니다."
+            "description": "조회 월(yyyy-MM)입니다. 견적서를 처음 보낸 날이 이 달(한국 시간)인 거래를 조회합니다. 생략하면 이번 달입니다. 이번 달 다음 달은 조회할 수 없습니다."
           },
           {
             "name": "status",
@@ -2836,33 +2841,7 @@
             "schema": {
               "$ref": "#/components/schemas/DealStatus"
             },
-            "description": "전체 목록(ALL)에서만 사용하는 거래 상태 필터입니다. 생략하면 모든 상태를 조회합니다."
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 0,
-              "default": 0
-            },
-            "example": 0,
-            "description": "0부터 시작하는 페이지"
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 1,
-              "default": 20
-            },
-            "example": 20,
-            "description": "페이지당 조회 건수"
+            "description": "거래 상태 필터입니다. 생략하면 모든 상태를 조회합니다."
           }
         ]
       }
