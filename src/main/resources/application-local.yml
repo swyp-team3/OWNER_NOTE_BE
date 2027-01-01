@@ -4,3 +4,8 @@ server:
 spring:
   autoconfigure:
     exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+
+ownernote:
+  auth:
+    mock:
+      enabled: true
