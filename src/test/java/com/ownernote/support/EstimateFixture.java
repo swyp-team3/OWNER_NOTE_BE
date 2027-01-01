@@ -5,11 +5,13 @@ import com.ownernote.estimate.domain.DepositType;
 import com.ownernote.estimate.domain.Estimate;
 import com.ownernote.estimate.domain.EstimateItem;
 import com.ownernote.estimate.domain.EstimateSendHistory;
+import com.ownernote.estimate.domain.EstimateStatus;
 import com.ownernote.estimate.domain.SendChannel;
 import com.ownernote.global.domain.Money;
 import com.ownernote.global.domain.VatType;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -41,6 +43,15 @@ public final class EstimateFixture {
                 .depositAmount(Money.ZERO)
                 .items(List.of(EstimateItem.create(null, "품목", BigDecimal.ONE, "식", new Money(totalAmount), 1)))
                 .build();
+    }
+
+    /**
+     * 수정으로 대체되어 취소된 견적서를 만든다.
+     */
+    public static Estimate canceledEstimate(Long dealId, String customerName, long totalAmount) {
+        Estimate estimate = estimate(dealId, customerName, totalAmount);
+        ReflectionTestUtils.setField(estimate, "status", EstimateStatus.CANCELED);
+        return estimate;
     }
 
     public static EstimateSendHistory sendHistory(Long estimateId, LocalDateTime sendRequestedAt) {

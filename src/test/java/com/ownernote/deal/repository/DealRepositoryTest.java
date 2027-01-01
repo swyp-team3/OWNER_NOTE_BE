@@ -5,6 +5,7 @@ import com.ownernote.business.repository.BusinessRepository;
 import com.ownernote.deal.domain.Deal;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.estimate.domain.Estimate;
+import com.ownernote.estimate.domain.EstimateStatus;
 import com.ownernote.estimate.repository.EstimateRepository;
 import com.ownernote.estimate.repository.EstimateSendHistoryRepository;
 import com.ownernote.global.domain.Money;
@@ -141,7 +142,7 @@ class DealRepositoryTest {
             saveDealSentAt(businessId, "끝", DealStatus.ESTIMATE_SENT, TO);
             saveDealSentAt(businessId, "시작 직전", DealStatus.ESTIMATE_SENT, FROM.minusSeconds(1));
 
-            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO, EstimateStatus.CANCELED);
 
             assertThat(rows).extracting(DealListRow::getDealId).containsExactlyInAnyOrder(atFrom, beforeTo);
         }
@@ -154,7 +155,7 @@ class DealRepositoryTest {
             Long firstSentBefore = saveDealSentAt(businessId, "전달 발송", DealStatus.ESTIMATE_SENT, FROM.minusDays(1));
             sendAgain(firstSentBefore, FROM.plusDays(3));
 
-            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO, EstimateStatus.CANCELED);
 
             assertThat(rows).extracting(DealListRow::getDealId).containsExactly(resent);
         }
@@ -165,9 +166,9 @@ class DealRepositoryTest {
             Long sent = saveDealSentAt(businessId, "보냄", DealStatus.ESTIMATE_SENT, FROM);
             Long confirmed = saveDealSentAt(businessId, "확정", DealStatus.ESTIMATE_CONFIRMED, FROM);
 
-            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED, FROM, TO))
+            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED, FROM, TO, EstimateStatus.CANCELED))
                     .extracting(DealListRow::getDealId).containsExactly(confirmed);
-            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO))
+            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO, EstimateStatus.CANCELED))
                     .extracting(DealListRow::getDealId).containsExactlyInAnyOrder(sent, confirmed);
         }
 
@@ -176,7 +177,7 @@ class DealRepositoryTest {
         void excludesDealsOfOtherMembers() {
             saveDealSentAt(otherBusinessId, "남의 거래", DealStatus.ESTIMATE_SENT, FROM);
 
-            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO)).isEmpty();
+            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO, EstimateStatus.CANCELED)).isEmpty();
         }
 
         @Test
@@ -184,7 +185,7 @@ class DealRepositoryTest {
         void fetchesCardFields() {
             Long dealId = saveDealSentAt(businessId, "욕실 실리콘 재시공", DealStatus.ESTIMATE_SENT, FROM, "김고객", 160_000);
 
-            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO, EstimateStatus.CANCELED);
 
             assertThat(rows).singleElement().satisfies(row -> {
                 assertThat(row.getDealId()).isEqualTo(dealId);
@@ -202,7 +203,7 @@ class DealRepositoryTest {
             Long newest = saveDealStatusChangedAt(businessId, "가장 최근", FROM, LocalDateTime.of(2026, 12, 20, 9, 0));
             Long middle = saveDealStatusChangedAt(businessId, "중간", FROM, LocalDateTime.of(2026, 12, 10, 9, 0));
 
-            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO, EstimateStatus.CANCELED);
 
             assertThat(rows).extracting(DealListRow::getDealId).containsExactly(newest, middle, oldest);
         }
@@ -213,9 +214,24 @@ class DealRepositoryTest {
             LocalDateTime changedAt = LocalDateTime.of(2026, 12, 15, 23, 30);
             saveDealStatusChangedAt(businessId, "거래", FROM, changedAt);
 
-            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO, EstimateStatus.CANCELED);
 
             assertThat(rows).singleElement().satisfies(row -> assertThat(row.getStatusChangedAt()).isEqualTo(changedAt));
+        }
+
+        @Test
+        @DisplayName("수정으로 취소된 견적서는 제외하고 거래를 한 번만 조회한다")
+        void excludesCanceledEstimates() {
+            Long dealId = saveDealSentAt(businessId, "수정한 거래", DealStatus.ESTIMATE_SENT, FROM, "새 고객", 200_000);
+            saveCanceledEstimate(dealId, FROM);
+
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO, EstimateStatus.CANCELED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getCustomerName()).isEqualTo("새 고객");
+                assertThat(row.getTotalAmount()).isEqualTo(new Money(200_000));
+            });
         }
     }
 
@@ -231,7 +247,7 @@ class DealRepositoryTest {
             saveDealScheduled(businessId, "다른 상태", DealStatus.WORK_IN_PROGRESS, at);
             saveDealScheduled(otherBusinessId, "남의 거래", DealStatus.ESTIMATE_CONFIRMED, at);
 
-            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED);
+            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED, EstimateStatus.CANCELED);
 
             assertThat(rows).extracting(ScheduledDealRow::getDealId).containsExactly(mine);
         }
@@ -245,7 +261,7 @@ class DealRepositoryTest {
             Long unsetHigh = saveDealScheduled(businessId, "미정 2", DealStatus.ESTIMATE_CONFIRMED, null);
             Long tieLow = saveDealScheduled(businessId, "동시 1", DealStatus.ESTIMATE_CONFIRMED, LocalDateTime.of(2026, 12, 29, 14, 0));
 
-            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED);
+            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED, EstimateStatus.CANCELED);
 
             assertThat(rows).extracting(ScheduledDealRow::getDealId)
                     .containsExactly(earlier, tieLow, later, unsetHigh, unsetLow);
@@ -257,13 +273,27 @@ class DealRepositoryTest {
             LocalDateTime at = LocalDateTime.of(2026, 12, 28, 9, 0);
             Long dealId = saveDealScheduled(businessId, "에어컨 1대 청소", DealStatus.ESTIMATE_CONFIRMED, at, "김고객");
 
-            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED);
+            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED, EstimateStatus.CANCELED);
 
             assertThat(rows).singleElement().satisfies(row -> {
                 assertThat(row.getDealId()).isEqualTo(dealId);
                 assertThat(row.getName()).isEqualTo("에어컨 1대 청소");
                 assertThat(row.getCustomerName()).isEqualTo("김고객");
                 assertThat(row.getScheduledAt()).isEqualTo(at);
+            });
+        }
+
+        @Test
+        @DisplayName("수정으로 취소된 견적서는 제외하고 거래를 한 번만 조회한다")
+        void excludesCanceledEstimates() {
+            Long dealId = saveDealScheduled(businessId, "수정한 거래", DealStatus.ESTIMATE_CONFIRMED, null, "새 고객");
+            saveCanceledEstimate(dealId, null);
+
+            var rows = dealRepository.findDealsByStatusOrderedBySchedule(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED, EstimateStatus.CANCELED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getCustomerName()).isEqualTo("새 고객");
             });
         }
     }
@@ -283,7 +313,7 @@ class DealRepositoryTest {
             saveUnpaid(businessId, "입금 완료", DealStatus.PAYMENT_COMPLETED, DUE);
             saveUnpaid(otherBusinessId, "남의 거래", DealStatus.PAYMENT_PENDING, DUE);
 
-            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED);
+            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, EstimateStatus.CANCELED);
 
             assertThat(rows).extracting(WorkCompletedUnpaidDealRow::getDealId)
                     .containsExactlyInAnyOrder(workCompleted, paymentPending);
@@ -300,7 +330,7 @@ class DealRepositoryTest {
             Long tie = saveUnpaid(businessId, "동일 날짜", DealStatus.PAYMENT_PENDING, DUE);
             Long workCompletedUndated = saveUnpaid(businessId, "작업 완료 2", DealStatus.WORK_COMPLETED, null);
 
-            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED);
+            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, EstimateStatus.CANCELED);
 
             assertThat(rows).extracting(WorkCompletedUnpaidDealRow::getDealId)
                     .containsExactly(tie, early, late, undecidedHigh, undecidedLow, workCompletedUndated, workCompletedDated);
@@ -311,7 +341,7 @@ class DealRepositoryTest {
         void fetchesCardFields() {
             Long dealId = saveUnpaid(businessId, "보일러 점검", DealStatus.PAYMENT_PENDING, DUE);
 
-            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED);
+            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, EstimateStatus.CANCELED);
 
             assertThat(rows).singleElement().satisfies(row -> {
                 assertThat(row.getDealId()).isEqualTo(dealId);
@@ -319,6 +349,21 @@ class DealRepositoryTest {
                 assertThat(row.getCustomerName()).isEqualTo("김고객");
                 assertThat(row.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
                 assertThat(row.getPaymentDueDate()).isEqualTo(DUE);
+                assertThat(row.getTotalAmount()).isEqualTo(new Money(300_000));
+            });
+        }
+
+        @Test
+        @DisplayName("수정으로 취소된 견적서는 제외하고 거래를 한 번만 조회한다")
+        void excludesCanceledEstimates() {
+            Long dealId = saveUnpaid(businessId, "수정한 거래", DealStatus.PAYMENT_PENDING, DUE);
+            saveCanceledEstimate(dealId, null);
+
+            var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, EstimateStatus.CANCELED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getCustomerName()).isEqualTo("김고객");
                 assertThat(row.getTotalAmount()).isEqualTo(new Money(300_000));
             });
         }
@@ -369,6 +414,13 @@ class DealRepositoryTest {
         Estimate estimate = estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), "고객", 100_000));
         estimateSendHistoryRepository.save(EstimateFixture.sendHistory(estimate.getEstimateId(), sentAt));
         return deal.getDealId();
+    }
+
+    private void saveCanceledEstimate(Long dealId, LocalDateTime sentAt) {
+        Estimate canceled = estimateRepository.save(EstimateFixture.canceledEstimate(dealId, "옛 고객", 50_000));
+        if (sentAt != null) {
+            estimateSendHistoryRepository.save(EstimateFixture.sendHistory(canceled.getEstimateId(), sentAt));
+        }
     }
 
     private void sendAgain(Long dealId, LocalDateTime sentAt) {

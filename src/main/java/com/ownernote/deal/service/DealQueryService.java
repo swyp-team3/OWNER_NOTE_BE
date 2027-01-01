@@ -16,6 +16,7 @@ import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.repository.DealRepository;
 import com.ownernote.deal.repository.WorkCompletedUnpaidDealRow;
+import com.ownernote.estimate.domain.EstimateStatus;
 import com.ownernote.global.domain.Money;
 import com.ownernote.invoice.repository.InvoiceAdjustmentRow;
 import com.ownernote.invoice.repository.InvoiceRepository;
@@ -53,7 +54,7 @@ public class DealQueryService {
         }
 
         List<DealListItem> items = dealRepository
-                .findMonthlyDeals(memberId, status, targetMonth.atDay(1).atStartOfDay(), targetMonth.plusMonths(1).atDay(1).atStartOfDay())
+                .findMonthlyDeals(memberId, status, targetMonth.atDay(1).atStartOfDay(), targetMonth.plusMonths(1).atDay(1).atStartOfDay(), EstimateStatus.CANCELED)
                 .stream()
                 .map(row -> DealListItem.from(row, clock.getZone()))
                 .toList();
@@ -63,7 +64,7 @@ public class DealQueryService {
 
     public EstimateConfirmedDealListResponse getEstimateConfirmedDeals(Long memberId) {
         List<EstimateConfirmedDealListItem> items = dealRepository
-                .findDealsByStatusOrderedBySchedule(memberId, DealStatus.ESTIMATE_CONFIRMED)
+                .findDealsByStatusOrderedBySchedule(memberId, DealStatus.ESTIMATE_CONFIRMED, EstimateStatus.CANCELED)
                 .stream()
                 .map(row -> EstimateConfirmedDealListItem.of(row, clock.getZone()))
                 .toList();
@@ -73,7 +74,7 @@ public class DealQueryService {
 
     public WorkInProgressDealListResponse getWorkInProgressDeals(Long memberId) {
         List<WorkInProgressDealListItem> items = dealRepository
-                .findDealsByStatusOrderedBySchedule(memberId, DealStatus.WORK_IN_PROGRESS)
+                .findDealsByStatusOrderedBySchedule(memberId, DealStatus.WORK_IN_PROGRESS, EstimateStatus.CANCELED)
                 .stream()
                 .map(row -> WorkInProgressDealListItem.of(row, clock.getZone()))
                 .toList();
@@ -83,7 +84,7 @@ public class DealQueryService {
 
     public WorkCompletedUnpaidDealListResponse getWorkCompletedUnpaidDeals(Long memberId) {
         List<WorkCompletedUnpaidDealRow> rows = dealRepository.findWorkCompletedUnpaidDeals(
-                memberId, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED);
+                memberId, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, EstimateStatus.CANCELED);
         List<Long> dealIds = rows.stream().map(WorkCompletedUnpaidDealRow::getDealId).toList();
         Map<Long, Money> receivedAmounts = sumReceivedAmounts(dealIds);
         Map<Long, Money> adjustmentAmounts = sumAdjustmentAmounts(dealIds);
