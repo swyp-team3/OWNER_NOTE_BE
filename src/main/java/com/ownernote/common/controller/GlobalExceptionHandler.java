@@ -10,7 +10,6 @@ import com.ownernote.common.exception.ErrorCode;
 import jakarta.servlet.ServletException;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
-import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -100,7 +99,6 @@ public class GlobalExceptionHandler {
                 details);
 
         return ResponseEntity.status(errorCode.status())
-                .cacheControl(CacheControl.noStore())
                 .body(new ErrorResponse(detail));
     }
 }

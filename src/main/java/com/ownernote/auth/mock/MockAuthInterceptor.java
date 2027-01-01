@@ -76,7 +76,6 @@ public class MockAuthInterceptor implements HandlerInterceptor {
                 List.of());
 
         response.setStatus(CommonErrorCode.UNAUTHENTICATED.status().value());
-        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(jsonMapper.writeValueAsString(new ErrorResponse(detail)));
