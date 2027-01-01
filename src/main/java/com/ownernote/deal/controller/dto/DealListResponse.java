@@ -4,8 +4,6 @@ import java.util.List;
 
 public record DealListResponse(
         List<DealListItem> items,
-        Integer page,
-        Integer size,
         Integer totalCount
 ) {
 }

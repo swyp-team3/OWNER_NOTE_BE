@@ -100,25 +100,39 @@ class ApiContractTests {
     }
 
     @Test
-    @DisplayName("거래 목록은 정렬 값을 받지 않고 단계의 날짜를 마지막 수정 시각과 구분한다")
-    void showStatusDateWithoutClientSort() throws IOException {
+    @DisplayName("거래 목록은 정렬 값을 받지 않고 카드에 필요한 필드만 반환한다")
+    void showCardFieldsWithoutClientSort() throws IOException {
         JsonNode operation = specification().path("paths").path(DEALS_PATH).path("get");
         assertThat(operation.path("parameters")).extracting(param -> param.path("name").asString())
-                .containsExactly("view", "status", "page", "size");
+                .containsExactly("view", "month", "status", "page", "size");
 
         JsonNode all = example(DEALS_PATH, "get", "responses/200", "all");
         DealListResponse allDeals = mapper.treeToValue(all, DealListResponse.class);
-        assertThat(allDeals.items().getFirst().viewCount()).isEqualTo(2);
+        assertThat(serialize(allDeals)).isEqualTo(all);
+        assertThat(serialize(allDeals).at("/items/0").propertyNames())
+                .containsExactlyInAnyOrder("dealId", "name", "status", "statusDate", "customerName", "totalAmount");
 
         JsonNode scheduled = example(DEALS_PATH, "get", "responses/200", "example");
         DealListResponse list = mapper.treeToValue(scheduled, DealListResponse.class);
         var deal = list.items().getFirst();
         assertThat(deal.statusDate()).isEqualTo(LocalDate.of(2026, 12, 28));
-        assertThat(deal.updatedAt().toLocalDate()).isEqualTo(LocalDate.of(2026, 12, 27));
 
         JsonNode unset = example(DEALS_PATH, "get", "responses/200", "unsetWorkDate");
         DealListResponse unsetList = mapper.treeToValue(unset, DealListResponse.class);
         assertThat(serialize(unsetList).at("/items/0").has("statusDate")).isFalse();
+    }
+
+    @Test
+    @DisplayName("전체 목록은 yyyy-MM 형식의 month로 조회하고 미래 월 요청은 400 예시로 안내한다")
+    void listDealsByMonth() throws IOException {
+        JsonNode month = specification().path("paths").path(DEALS_PATH).path("get").path("parameters").get(1);
+        assertThat(month.path("name").asString()).isEqualTo("month");
+        assertThat(month.path("required").asBoolean()).isFalse();
+        assertThat(month.path("schema").path("pattern").asString()).isEqualTo("^\\d{4}-(0[1-9]|1[0-2])$");
+
+        JsonNode futureMonth = example(DEALS_PATH, "get", "responses/400", "futureMonth");
+        assertThat(futureMonth.at("/error/code").asString()).isEqualTo("VALIDATION_FAILED");
+        assertThat(futureMonth.at("/error/details/0/field").asString()).isEqualTo("month");
     }
 
     @Test
@@ -131,19 +145,6 @@ class ApiContractTests {
 
         assertThat(byActivity.items()).extracting(deal -> deal.dealId()).containsExactly("310", "311", "313");
         assertThat(bySchedule.items()).extracting(deal -> deal.dealId()).containsExactly("313", "311", "310");
-        assertThat(bySchedule.items().getLast().workScheduledAt()).isNull();
-    }
-
-    @Test
-    @DisplayName("작업 완료 목록에서 청구 전은 입금 예정일을 정해도 입금 대기 뒤에 표시한다")
-    void placeUnbilledDealsAfterPaymentPendingDeals() throws IOException {
-        JsonNode json = example(DEALS_PATH, "get", "responses/200", "workCompleted");
-        DealListResponse list = mapper.treeToValue(json, DealListResponse.class);
-
-        assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("316", "315", "314", "319");
-        assertThat(list.items().get(2).paymentDueDate()).isNull();
-        assertThat(list.items().getLast().status()).isEqualTo(DealStatus.WORK_COMPLETED);
-        assertThat(list.items().getLast().paymentDueDate()).isEqualTo(list.items().getFirst().paymentDueDate());
     }
 
     @Test
