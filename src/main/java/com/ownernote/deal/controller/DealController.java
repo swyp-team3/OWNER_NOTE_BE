@@ -4,6 +4,7 @@ import com.ownernote.auth.mock.LoginMember;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
+import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.service.DealQueryService;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,13 @@ public class DealController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(dealQueryService.getEstimateConfirmedDeals(memberId));
+    }
+
+    @GetMapping("/work-in-progress")
+    public ResponseEntity<WorkInProgressDealListResponse> getWorkInProgressDeals(@LoginMember Long memberId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(dealQueryService.getWorkInProgressDeals(memberId));
     }
 
     @GetMapping("/summary")

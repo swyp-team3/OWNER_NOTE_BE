@@ -9,6 +9,8 @@ import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListItem;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
+import com.ownernote.deal.controller.dto.WorkInProgressDealListItem;
+import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.repository.DealRepository;
 import lombok.RequiredArgsConstructor;
@@ -56,6 +58,16 @@ public class DealQueryService {
                 .toList();
 
         return EstimateConfirmedDealListResponse.of(items);
+    }
+
+    public WorkInProgressDealListResponse getWorkInProgressDeals(Long memberId) {
+        List<WorkInProgressDealListItem> items = dealRepository
+                .findDealsByStatusOrderedBySchedule(memberId, DealStatus.WORK_IN_PROGRESS)
+                .stream()
+                .map(row -> WorkInProgressDealListItem.of(row, clock.getZone()))
+                .toList();
+
+        return WorkInProgressDealListResponse.of(items);
     }
 
     public DealSummaryResponse getSummary(Long memberId) {

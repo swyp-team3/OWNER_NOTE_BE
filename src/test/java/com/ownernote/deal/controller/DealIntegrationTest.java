@@ -437,6 +437,98 @@ class DealIntegrationTest {
         }
     }
 
+    @Nested
+    @DisplayName("작업 중 목록 조회 (GET /api/v1/deals/work-in-progress)")
+    class GetWorkInProgressDeals {
+
+        private static final String PATH = "/api/v1/deals/work-in-progress";
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(get(PATH))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+
+        @Test
+        @DisplayName("거래가 없으면 빈 목록과 totalCount 0을 반환한다")
+        void returnsEmptyListWithoutDeals() throws Exception {
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.items.length()").value(0))
+                    .andExpect(jsonPath("$.totalCount").value(0));
+        }
+
+        @Test
+        @DisplayName("로그인한 회원의 작업 중 거래만 반환한다")
+        void returnsWorkInProgressDealsOfLoginMemberOnly() throws Exception {
+            Long businessId = saveBusiness(1L);
+            Long otherBusinessId = saveBusiness(2L);
+            LocalDateTime scheduledAt = LocalDateTime.of(2026, 12, 28, 10, 0);
+            saveDealScheduledAt(businessId, "내 작업 중", DealStatus.WORK_IN_PROGRESS, scheduledAt);
+            saveDealScheduledAt(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, scheduledAt);
+            saveDealScheduledAt(businessId, "작업 완료", DealStatus.WORK_COMPLETED, scheduledAt);
+            saveDealScheduledAt(otherBusinessId, "남의 작업 중", DealStatus.WORK_IN_PROGRESS, scheduledAt);
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].name").value("내 작업 중"))
+                    .andExpect(jsonPath("$.totalCount").value(1));
+        }
+
+        @Test
+        @DisplayName("작업 예정일이 빠른 순으로 정렬하고 일정 미정은 마지막에 두며 같은 값은 거래 ID가 큰 순서로 정렬한다")
+        void sortsByWorkScheduleWithUnsetLastThenDealIdDescending() throws Exception {
+            Long businessId = saveBusiness(1L);
+            Long later = saveDealScheduledAt(businessId, "늦음", DealStatus.WORK_IN_PROGRESS, LocalDateTime.of(2026, 12, 29, 15, 0));
+            Long unsetLow = saveDealScheduledAt(businessId, "미정 1", DealStatus.WORK_IN_PROGRESS, null);
+            Long earlier = saveDealScheduledAt(businessId, "빠름", DealStatus.WORK_IN_PROGRESS, LocalDateTime.of(2026, 12, 28, 10, 0));
+            Long unsetHigh = saveDealScheduledAt(businessId, "미정 2", DealStatus.WORK_IN_PROGRESS, null);
+            Long tieLow = saveDealScheduledAt(businessId, "동시 1", DealStatus.WORK_IN_PROGRESS, LocalDateTime.of(2026, 12, 29, 15, 0));
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[0].dealId").value(earlier.toString()))
+                    .andExpect(jsonPath("$.items[1].dealId").value(tieLow.toString()))
+                    .andExpect(jsonPath("$.items[2].dealId").value(later.toString()))
+                    .andExpect(jsonPath("$.items[3].dealId").value(unsetHigh.toString()))
+                    .andExpect(jsonPath("$.items[4].dealId").value(unsetLow.toString()));
+        }
+
+        @Test
+        @DisplayName("거래명, 고객명, 한국 시간 작업 예정 일시를 반환하고 일정 미정이면 작업 예정 일시를 생략하며 요일은 보내지 않는다")
+        void returnsCardFields() throws Exception {
+            Long businessId = saveBusiness(1L);
+            Long scheduled = saveDealScheduledAt(businessId, "에어컨 청소", DealStatus.WORK_IN_PROGRESS,
+                    LocalDateTime.of(2026, 12, 28, 10, 0), "김고객");
+            Long unset = saveDealScheduledAt(businessId, "주방 수리", DealStatus.WORK_IN_PROGRESS, null, "김고객");
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[0].dealId").value(scheduled.toString()))
+                    .andExpect(jsonPath("$.items[0].name").value("에어컨 청소"))
+                    .andExpect(jsonPath("$.items[0].customerName").value("김고객"))
+                    .andExpect(jsonPath("$.items[0].workScheduledAt").value("2026-12-28T10:00:00+09:00"))
+                    .andExpect(jsonPath("$.items[0].workScheduledDayOfWeek").doesNotExist())
+                    .andExpect(jsonPath("$.items[1].dealId").value(unset.toString()))
+                    .andExpect(jsonPath("$.items[1].workScheduledAt").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("totalCount는 홈 요약의 작업 중 건수와 같다")
+        void matchesSummaryCount() throws Exception {
+            Long businessId = saveBusiness(1L);
+            saveDealScheduledAt(businessId, "거래 1", DealStatus.WORK_IN_PROGRESS, null);
+            saveDealScheduledAt(businessId, "거래 2", DealStatus.WORK_IN_PROGRESS, null);
+            saveDealScheduledAt(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.totalCount").value(2));
+            mockMvc.perform(get("/api/v1/deals/summary").header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.workInProgressCount").value(2));
+        }
+    }
+
     private Long saveBusiness(Long memberId) {
         return businessRepository.save(Business.create(memberId)).getBusinessId();
     }
