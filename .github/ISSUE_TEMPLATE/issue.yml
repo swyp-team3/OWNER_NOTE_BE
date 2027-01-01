@@ -1,0 +1,36 @@
+name: 작업 이슈
+description: 작업의 목적과 내용, 완료 조건을 정리합니다.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        작업 유형에 맞는 접두사를 선택하고 제목을 한글로 작성해 주세요.
+
+        - `feat: 사용자 프로필 조회 기능 추가`
+        - `fix: 로그인 후 화면 전환 오류 수정`
+        - `ci: PR 생성 시 자동 테스트 실행`
+        - `cd: 운영 서버 배포 자동화`
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 목적
+      description: 이 작업이 필요한 이유를 적어 주세요.
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: 작업 내용
+      description: 진행할 작업을 항목별로 적어 주세요.
+      placeholder: |
+        - [ ] 프로필 조회 API 구현
+        - [ ] 테스트 작성
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 완료 조건
+      description: 작업이 완료됐다고 판단할 수 있는 기준을 적어 주세요.
+      placeholder: |
+        - [ ] 로그인한 사용자가 본인의 프로필을 조회할 수 있다.

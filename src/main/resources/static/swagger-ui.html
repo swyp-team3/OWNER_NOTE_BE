@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>OwnerNote API 명세</title>
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
+        integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
+        crossorigin="anonymous">
+  <style>
+    body { margin: 0; background: #f7f8fa; }
+    .docs-bar { background: #172236; color: #fff; font: 500 15px system-ui, sans-serif; }
+    .docs-bar-inner { max-width: 1460px; margin: auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .docs-bar a { color: #d7ebff; text-underline-offset: 3px; }
+    .docs-bar a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+    .docs-fallback { margin: 28px auto; max-width: 900px; padding: 0 20px; font: 16px system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <header class="docs-bar">
+    <div class="docs-bar-inner">
+      <strong>OwnerNote 개발 문서</strong>
+      <a id="openapi-json" href="./openapi/ownernote-v1.json" type="application/json">원본 OpenAPI JSON</a>
+    </div>
+  </header>
+  <main id="swagger-ui">
+    <p class="docs-fallback">명세를 불러오는 중입니다.</p>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+          integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+"
+          crossorigin="anonymous"></script>
+  <script>
+    if (typeof SwaggerUIBundle === "function") {
+      SwaggerUIBundle({
+        url: document.querySelector("#openapi-json").href,
+        dom_id: "#swagger-ui",
+        deepLinking: true,
+        docExpansion: "list",
+        supportedSubmitMethods: [],
+        validatorUrl: null
+      });
+    } else {
+      document.querySelector(".docs-fallback").textContent =
+        "화면을 열지 못했습니다. 위의 JSON 링크를 이용해 주세요.";
+    }
+  </script>
+</body>
+</html>
