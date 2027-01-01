@@ -18,6 +18,19 @@
 | `service` | 도메인 객체의 행동을 조합해 유스케이스를 수행한다. | `com.ownernote.deal.service` |
 | `repository` | 도메인 객체를 저장하고 조회한다. | `com.ownernote.deal.repository` |
 
+## 서비스 구성
+
+서비스는 조회와 변경을 나누어 도메인마다 최대 두 개를 둔다.
+
+| 서비스 | 책임 | 트랜잭션 | 예시 |
+| --- | --- | --- | --- |
+| `<도메인>QueryService` | 상태를 바꾸지 않고 조회한다. | 클래스에 `@Transactional(readOnly = true)` | `DealQueryService` |
+| `<도메인>CommandService` | 도메인 객체의 상태를 바꾸는 유스케이스를 수행한다. | 클래스에 `@Transactional` | `DealCommandService` |
+
+- 조회와 변경을 한 서비스에 섞지 않는다.
+- 변경하는 유스케이스가 없는 도메인에는 `CommandService`를 미리 만들지 않는다.
+- 기능마다 `DealSummaryService`처럼 서비스를 따로 만들지 않고, 같은 도메인의 서비스에 메서드를 추가한다.
+
 ## 객체지향 설계
 
 - 반복되는 코드는 Lombok으로 줄인다. Setter를 생성하는 `@Setter`, `@Data`는 사용하지 않는다.
