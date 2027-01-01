@@ -2,6 +2,7 @@ package com.ownernote.deal.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ownernote.deal.domain.DealStatus;
+import com.ownernote.deal.repository.DealListRow;
 
 import java.time.LocalDate;
 
@@ -18,4 +19,14 @@ public record DealListItem(
         String customerName,
         Long totalAmount
 ) {
+
+    public static DealListItem from(DealListRow row) {
+        return new DealListItem(
+                row.getDealId().toString(),
+                row.getName(),
+                row.getStatus(),
+                null,
+                row.getCustomerName(),
+                row.getTotalAmount().amount());
+    }
 }

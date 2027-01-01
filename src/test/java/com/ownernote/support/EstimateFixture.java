@@ -1,0 +1,49 @@
+package com.ownernote.support;
+
+import com.ownernote.business.domain.BankCode;
+import com.ownernote.estimate.domain.DepositType;
+import com.ownernote.estimate.domain.Estimate;
+import com.ownernote.estimate.domain.EstimateItem;
+import com.ownernote.estimate.domain.EstimateSendHistory;
+import com.ownernote.estimate.domain.SendChannel;
+import com.ownernote.global.domain.Money;
+import com.ownernote.global.domain.VatType;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * 거래에 딸린 견적서와 발송 이력을 만든다.
+ */
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public final class EstimateFixture {
+
+    public static Estimate estimate(Long dealId, String customerName, long totalAmount) {
+        return Estimate.builder()
+                .dealId(dealId)
+                .estimateNumber(UUID.randomUUID().toString().substring(0, 20))
+                .title("견적")
+                .supplierName("오너노트")
+                .supplierPhone("010-0000-0000")
+                .bank(BankCode.KB)
+                .accountNumber("123-456")
+                .accountHolder("홍길동")
+                .customerName(customerName)
+                .vatType(VatType.EXCLUSIVE)
+                .supplyAmount(new Money(totalAmount))
+                .vatAmount(Money.ZERO)
+                .totalAmount(new Money(totalAmount))
+                .depositType(DepositType.NONE)
+                .depositAmount(Money.ZERO)
+                .items(List.of(EstimateItem.create(null, "품목", BigDecimal.ONE, "식", new Money(totalAmount), 1)))
+                .build();
+    }
+
+    public static EstimateSendHistory sendHistory(Long estimateId, LocalDateTime sendRequestedAt) {
+        return EstimateSendHistory.create(estimateId, SendChannel.KAKAO, "견적서를 보내드립니다.", sendRequestedAt);
+    }
+}

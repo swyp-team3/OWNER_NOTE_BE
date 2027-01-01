@@ -2,8 +2,15 @@ package com.ownernote.deal.repository;
 
 import com.ownernote.business.domain.Business;
 import com.ownernote.business.repository.BusinessRepository;
+import com.ownernote.deal.domain.Deal;
 import com.ownernote.deal.domain.DealStatus;
+import com.ownernote.estimate.domain.Estimate;
+import com.ownernote.estimate.repository.EstimateRepository;
+import com.ownernote.estimate.repository.EstimateSendHistoryRepository;
+import com.ownernote.global.domain.Money;
 import com.ownernote.support.DealFixture;
+import com.ownernote.support.EstimateFixture;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -30,6 +37,15 @@ class DealRepositoryTest {
 
     @Autowired
     private DealRepository dealRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private EstimateRepository estimateRepository;
+
+    @Autowired
+    private EstimateSendHistoryRepository estimateSendHistoryRepository;
 
     private Long businessId;
     private Long otherBusinessId;
@@ -112,6 +128,127 @@ class DealRepositoryTest {
 
             assertThat(count).isEqualTo(2);
         }
+    }
+
+    @Nested
+    @DisplayName("월별 거래 목록 조회")
+    class FindMonthlyDeals {
+
+        private static final LocalDateTime FROM = LocalDateTime.of(2026, 12, 1, 0, 0);
+        private static final LocalDateTime TO = LocalDateTime.of(2027, 1, 1, 0, 0);
+
+        @Test
+        @DisplayName("견적서를 처음 보낸 시각이 기간 안인 거래만 조회한다. 시작 시각은 포함하고 끝 시각은 제외한다")
+        void findsDealsFirstSentWithinRange() {
+            Long atFrom = saveDealSentAt(businessId, "시작", DealStatus.ESTIMATE_SENT, FROM);
+            Long beforeTo = saveDealSentAt(businessId, "끝 직전", DealStatus.ESTIMATE_SENT, TO.minusSeconds(1));
+            saveDealSentAt(businessId, "끝", DealStatus.ESTIMATE_SENT, TO);
+            saveDealSentAt(businessId, "시작 직전", DealStatus.ESTIMATE_SENT, FROM.minusSeconds(1));
+
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+
+            assertThat(rows).extracting(DealListRow::getDealId).containsExactlyInAnyOrder(atFrom, beforeTo);
+        }
+
+        @Test
+        @DisplayName("견적서를 여러 번 보낸 거래는 가장 이른 발송 시각으로 판단하고 한 번만 조회한다")
+        void usesEarliestSendTimeOnly() {
+            Long resent = saveDealSentAt(businessId, "재발송", DealStatus.ESTIMATE_SENT, FROM.plusDays(1));
+            sendAgain(resent, FROM.plusDays(2));
+            Long firstSentBefore = saveDealSentAt(businessId, "전달 발송", DealStatus.ESTIMATE_SENT, FROM.minusDays(1));
+            sendAgain(firstSentBefore, FROM.plusDays(3));
+
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+
+            assertThat(rows).extracting(DealListRow::getDealId).containsExactly(resent);
+        }
+
+        @Test
+        @DisplayName("상태를 지정하면 그 상태의 거래만 조회하고 생략하면 모든 상태를 조회한다")
+        void filtersByStatusWhenGiven() {
+            Long sent = saveDealSentAt(businessId, "보냄", DealStatus.ESTIMATE_SENT, FROM);
+            Long confirmed = saveDealSentAt(businessId, "확정", DealStatus.ESTIMATE_CONFIRMED, FROM);
+
+            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, DealStatus.ESTIMATE_CONFIRMED, FROM, TO))
+                    .extracting(DealListRow::getDealId).containsExactly(confirmed);
+            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO))
+                    .extracting(DealListRow::getDealId).containsExactlyInAnyOrder(sent, confirmed);
+        }
+
+        @Test
+        @DisplayName("다른 회원의 거래는 조회하지 않는다")
+        void excludesDealsOfOtherMembers() {
+            saveDealSentAt(otherBusinessId, "남의 거래", DealStatus.ESTIMATE_SENT, FROM);
+
+            assertThat(dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("거래명, 상태, 고객명, 견적서 총금액을 함께 조회한다")
+        void fetchesCardFields() {
+            Long dealId = saveDealSentAt(businessId, "욕실 실리콘 재시공", DealStatus.ESTIMATE_SENT, FROM, "김고객", 160_000);
+
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getName()).isEqualTo("욕실 실리콘 재시공");
+                assertThat(row.getStatus()).isEqualTo(DealStatus.ESTIMATE_SENT);
+                assertThat(row.getCustomerName()).isEqualTo("김고객");
+                assertThat(row.getTotalAmount()).isEqualTo(new Money(160_000));
+            });
+        }
+
+        @Test
+        @DisplayName("최근 수정한 거래부터 정렬하고 수정 시각이 같으면 거래 ID가 큰 순서로 정렬한다")
+        void sortsByUpdatedAtDescendingThenDealIdDescending() {
+            Long oldest = saveDealSentAt(businessId, "가장 오래됨", DealStatus.ESTIMATE_SENT, FROM);
+            Long newest = saveDealSentAt(businessId, "가장 최근", DealStatus.ESTIMATE_SENT, FROM);
+            Long tieLow = saveDealSentAt(businessId, "동시 수정 1", DealStatus.ESTIMATE_SENT, FROM);
+            Long tieHigh = saveDealSentAt(businessId, "동시 수정 2", DealStatus.ESTIMATE_SENT, FROM);
+            entityManager.flush();
+            changeUpdatedAt(oldest, LocalDateTime.of(2026, 12, 1, 9, 0));
+            changeUpdatedAt(newest, LocalDateTime.of(2026, 12, 20, 9, 0));
+            changeUpdatedAt(tieLow, LocalDateTime.of(2026, 12, 10, 9, 0));
+            changeUpdatedAt(tieHigh, LocalDateTime.of(2026, 12, 10, 9, 0));
+
+            var rows = dealRepository.findMonthlyDeals(MEMBER_ID, null, FROM, TO);
+
+            assertThat(rows).extracting(DealListRow::getDealId).containsExactly(newest, tieHigh, tieLow, oldest);
+        }
+    }
+
+    private Long saveDealSentAt(Long businessId, String name, DealStatus status, LocalDateTime sentAt) {
+        return saveDealSentAt(businessId, name, status, sentAt, "고객", 100_000);
+    }
+
+    private Long saveDealSentAt(
+            Long businessId,
+            String name,
+            DealStatus status,
+            LocalDateTime sentAt,
+            String customerName,
+            long totalAmount
+    ) {
+        Deal deal = dealRepository.save(DealFixture.deal(businessId, name, status, null, null));
+        Estimate estimate = estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), customerName, totalAmount));
+        estimateSendHistoryRepository.save(EstimateFixture.sendHistory(estimate.getEstimateId(), sentAt));
+        return deal.getDealId();
+    }
+
+    private void sendAgain(Long dealId, LocalDateTime sentAt) {
+        Estimate estimate = estimateRepository.findAll().stream()
+                .filter(found -> found.getDealId().equals(dealId))
+                .findFirst()
+                .orElseThrow();
+        estimateSendHistoryRepository.save(EstimateFixture.sendHistory(estimate.getEstimateId(), sentAt));
+    }
+
+    private void changeUpdatedAt(Long dealId, LocalDateTime updatedAt) {
+        entityManager.createNativeQuery("update deal set updated_at = ?1 where deal_id = ?2")
+                .setParameter(1, updatedAt)
+                .setParameter(2, dealId)
+                .executeUpdate();
     }
 
     private void saveDeal(Long businessId, DealStatus status, LocalDateTime scheduledAt, LocalDate paymentDueDate) {

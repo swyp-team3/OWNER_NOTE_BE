@@ -50,4 +50,27 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
             @Param("status") DealStatus status,
             @Param("date") LocalDate date
     );
+
+    @Query("""
+            select d.dealId as dealId, d.name as name, d.status as status,
+                   e.customerName as customerName, e.totalAmount as totalAmount
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            join Estimate e on e.dealId = d.dealId
+            where b.memberId = :memberId
+              and (:status is null or d.status = :status)
+              and d.dealId in (
+                  select sentEstimate.dealId
+                  from Estimate sentEstimate
+                  join EstimateSendHistory h on h.estimateId = sentEstimate.estimateId
+                  group by sentEstimate.dealId
+                  having min(h.sendRequestedAt) >= :from and min(h.sendRequestedAt) < :to
+              )
+            order by d.updatedAt desc, d.dealId desc
+            """)
+    List<DealListRow> findMonthlyDeals(
+            @Param("memberId") Long memberId,
+            @Param("status") DealStatus status,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
 }
