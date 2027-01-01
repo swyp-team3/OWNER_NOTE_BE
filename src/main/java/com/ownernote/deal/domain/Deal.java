@@ -1,5 +1,7 @@
 package com.ownernote.deal.domain;
 
+import com.ownernote.common.exception.BusinessException;
+import com.ownernote.deal.exception.DealErrorCode;
 import com.ownernote.global.domain.BaseTimeEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -86,7 +88,7 @@ public class Deal extends BaseTimeEntity {
 
     public void sendInvoice() {
         if (invoiceAction == InvoiceAction.SENT) {
-            throw new IllegalStateException("청구서는 한 번만 보낼 수 있습니다.");
+            throw new BusinessException(DealErrorCode.INVOICE_ALREADY_ISSUED, "청구서는 한 번만 보낼 수 있습니다.");
         }
         transitionTo(DealStatus.PAYMENT_PENDING);
         this.invoiceAction = InvoiceAction.SENT;
@@ -94,7 +96,9 @@ public class Deal extends BaseTimeEntity {
 
     public void skipInvoice() {
         if (status != DealStatus.WORK_COMPLETED) {
-            throw new IllegalStateException("청구 건너뛰기는 작업 완료 상태에서만 할 수 있습니다. 현재 상태: %s".formatted(status));
+            throw new BusinessException(
+                    DealErrorCode.INVALID_DEAL_STATUS,
+                    "청구 건너뛰기는 작업 완료 상태에서만 할 수 있습니다. 현재 상태: %s".formatted(status));
         }
         transitionTo(DealStatus.PAYMENT_PENDING);
         this.invoiceAction = InvoiceAction.SKIPPED;
@@ -106,7 +110,9 @@ public class Deal extends BaseTimeEntity {
 
     private void transitionTo(DealStatus target) {
         if (!status.canTransitionTo(target)) {
-            throw new IllegalStateException("거래 상태를 %s에서 %s(으)로 바꿀 수 없습니다.".formatted(status, target));
+            throw new BusinessException(
+                    DealErrorCode.INVALID_DEAL_STATUS,
+                    "거래 상태를 %s에서 %s(으)로 바꿀 수 없습니다.".formatted(status, target));
         }
         this.status = target;
     }

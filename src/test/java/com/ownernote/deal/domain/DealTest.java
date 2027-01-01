@@ -1,5 +1,9 @@
 package com.ownernote.deal.domain;
 
+import com.ownernote.common.exception.BusinessException;
+import com.ownernote.common.exception.ErrorCode;
+import com.ownernote.deal.exception.DealErrorCode;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -42,7 +46,7 @@ class DealTest {
         void rejectsConfirmedDeal() {
             Deal deal = confirmedDeal();
 
-            assertThatThrownBy(deal::confirmEstimate).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(deal::confirmEstimate, DealErrorCode.INVALID_DEAL_STATUS);
         }
     }
 
@@ -66,7 +70,7 @@ class DealTest {
         void rejectsUnconfirmedDeal() {
             Deal deal = newDeal();
 
-            assertThatThrownBy(() -> deal.confirmWork(NOW)).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(() -> deal.confirmWork(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
     }
 
@@ -91,7 +95,7 @@ class DealTest {
         void rejectsDealNotInProgress() {
             Deal deal = confirmedDeal();
 
-            assertThatThrownBy(() -> deal.completeWork(NOW)).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(() -> deal.completeWork(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
     }
 
@@ -126,8 +130,8 @@ class DealTest {
         void rejectsDealNotCompleted() {
             Deal deal = workInProgressDeal();
 
-            assertThatThrownBy(deal::sendInvoice).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(deal::skipInvoice).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(deal::sendInvoice, DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(deal::skipInvoice, DealErrorCode.INVALID_DEAL_STATUS);
         }
 
         @Test
@@ -163,7 +167,7 @@ class DealTest {
             deal.sendInvoice();
             deal.completePayment();
 
-            assertThatThrownBy(deal::sendInvoice).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(deal::sendInvoice, DealErrorCode.INVOICE_ALREADY_ISSUED);
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
         }
 
@@ -173,7 +177,7 @@ class DealTest {
             Deal deal = workCompletedDeal();
             deal.completePayment();
 
-            assertThatThrownBy(deal::skipInvoice).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(deal::skipInvoice, DealErrorCode.INVALID_DEAL_STATUS);
         }
 
         @Test
@@ -182,8 +186,8 @@ class DealTest {
             Deal deal = workCompletedDeal();
             deal.skipInvoice();
 
-            assertThatThrownBy(deal::sendInvoice).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(deal::skipInvoice).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(deal::sendInvoice, DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(deal::skipInvoice, DealErrorCode.INVALID_DEAL_STATUS);
         }
     }
 
@@ -239,7 +243,7 @@ class DealTest {
         void rejectsUnconfirmedDeal() {
             Deal deal = newDeal();
 
-            assertThatThrownBy(deal::completePayment).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(deal::completePayment, DealErrorCode.INVALID_DEAL_STATUS);
         }
 
         @Test
@@ -248,8 +252,13 @@ class DealTest {
             Deal deal = workInProgressDeal();
             deal.completePayment();
 
-            assertThatThrownBy(() -> deal.completeWork(NOW)).isInstanceOf(IllegalStateException.class);
+            assertBusinessError(() -> deal.completeWork(NOW), DealErrorCode.INVALID_DEAL_STATUS);
         }
+    }
+
+    private static void assertBusinessError(ThrowingCallable action, ErrorCode expected) {
+        assertThatThrownBy(action)
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(expected));
     }
 
     private Deal newDeal() {
