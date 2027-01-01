@@ -5447,7 +5447,7 @@
         ],
         "operationId": "completeWork",
         "summary": "작업 완료 및 청구 방법 선택",
-        "description": "P0 · 로그인\n\n작업일이 없어도 완료할 수 있습니다. 청구서를 보낼지 건너뛸지 선택한 뒤 호출합니다. 선택하지 않고 닫으면 요청을 보내지 않고 작업 중으로 남습니다.\n\n- `SKIP_INVOICE` · ‘청구서 없이 넘어가기’를 누르면 작업 완료 시각과 청구 건너뛰기를 한 번에 저장합니다. 청구서는 만들지 않고 입금 대기로 전환합니다. 받을 돈 목록에 남습니다.\n- `PREPARE_INVOICE` · 작업 완료 후 청구서 작성 화면으로 이동합니다. 작성 중 나와도 작업 완료 상태를 유지합니다. 실제 발송은 청구서 발송 API에서 처리합니다.\n\n전액을 받아 입금 완료가 된 거래는 작업 완료를 요청할 수 없습니다. 서버에서 거래 상태를 확인하고 한 트랜잭션에서 처리합니다. 실패하면 작업 완료 시각과 청구 처리 결과 모두 저장하지 않습니다. 처리 결과가 바뀌기 전에 같은 선택으로 재시도하면 처음 기록한 완료 시각과 처리 결과를 반환합니다.",
+        "description": "P0 · 로그인\n\n작업일이 없어도 완료할 수 있습니다. 받을 돈이 남아 있으면 청구서를 보낼지 건너뛸지 선택한 뒤 호출합니다. 선택하지 않고 닫으면 요청을 보내지 않고 작업 중으로 남습니다.\n\n- `SKIP_INVOICE` · ‘청구서 없이 넘어가기’를 누르면 작업 완료 시각과 청구 건너뛰기를 한 번에 저장합니다. 청구서는 만들지 않고 입금 대기로 전환합니다. 받을 돈 목록에 남습니다.\n- `PREPARE_INVOICE` · 작업 완료 후 청구서 작성 화면으로 이동합니다. 작성 중 나와도 작업 완료 상태를 유지합니다. 실제 발송은 청구서 발송 API에서 처리합니다.\n- 생략 · 작업 완료 전에 전액을 받아 받을 돈이 0원이면 invoiceChoice 없이 호출합니다. 청구 방법을 묻지 않고 작업 완료 시각을 저장한 뒤 바로 입금 완료로 전환합니다. 이때 invoiceChoice를 보내도 무시합니다.\n\n작업 중이 아닌 거래는 작업 완료를 요청할 수 없습니다. 서버에서 거래 상태를 확인하고 한 트랜잭션에서 처리합니다. 실패하면 작업 완료 시각과 청구 처리 결과 모두 저장하지 않습니다. 처리 결과가 바뀌기 전에 같은 선택으로 재시도하면 처음 기록한 완료 시각과 처리 결과를 반환합니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5492,13 +5492,24 @@
                       "remainingAmount": 110000,
                       "workCompletedAt": "2026-12-28T16:00:00+09:00"
                     }
+                  },
+                  "fullyPaid": {
+                    "summary": "작업 완료 전에 전액을 받은 거래 · 바로 입금 완료",
+                    "value": {
+                      "dealId": "302",
+                      "status": "PAYMENT_COMPLETED",
+                      "workConfirmedAt": "2026-12-27T18:10:00+09:00",
+                      "receivedAmount": 160000,
+                      "remainingAmount": 0,
+                      "workCompletedAt": "2026-12-28T16:00:00+09:00"
+                    }
                   }
                 }
               }
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED · 본문을 읽을 수 없거나 invoiceChoice가 없거나 허용된 값이 아닙니다.",
+            "description": "VALIDATION_FAILED · 본문을 읽을 수 없거나 받을 돈이 남아 있는데 invoiceChoice가 없거나 허용된 값이 아닙니다.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5663,7 +5674,7 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
@@ -5681,6 +5692,11 @@
                   "value": {
                     "invoiceChoice": "PREPARE_INVOICE"
                   }
+                },
+                "fullyPaid": {
+                  "summary": "작업 완료 전에 전액을 받은 거래",
+                  "description": "받을 돈이 0원이면 invoiceChoice를 생략합니다.",
+                  "value": {}
                 }
               }
             }
@@ -7633,7 +7649,7 @@
         ],
         "operationId": "recordPayment",
         "summary": "입금 기록",
-        "description": "P0 · 로그인\n\n계약금과 잔금을 같은 방식으로 기록합니다. 금액은 0원 초과, 남은 돈 이하입니다. 날짜를 생략하면 한국 시간 기준 오늘로 기록하며 미래 날짜는 허용하지 않습니다.\n\n받은 돈이 견적서 총금액(청구 항목 포함)에 이르면 작업 완료 여부와 관계없이 거래가 입금 완료로 바뀝니다. 작업 중에 전액을 받으면 작업 완료 없이 거래를 종료하며, 이후에는 작업 완료를 요청할 수 없습니다. 입금 완료가 된 거래는 정산 목록에서 빠집니다.",
+        "description": "P0 · 로그인\n\n계약금과 잔금을 같은 방식으로 기록합니다. 금액은 0원 초과, 남은 돈 이하입니다. 날짜를 생략하면 한국 시간 기준 오늘로 기록하며 미래 날짜는 허용하지 않습니다.\n\n작업 완료 뒤 받은 돈이 견적서 총금액(청구 항목 포함)에 이르면 거래가 입금 완료로 바뀝니다. 작업 완료 전에 전액을 받으면 거래 단계는 견적 확정·작업 중으로 그대로 두고 남은 돈만 0원으로 표시합니다. 이후 작업 완료를 요청하면 청구 방법을 묻지 않고 바로 입금 완료가 됩니다. 입금 완료가 된 거래는 정산 목록에서 빠집니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -10060,9 +10076,6 @@
       "CompleteWorkRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "invoiceChoice"
-        ],
         "properties": {
           "invoiceChoice": {
             "type": "string",
@@ -10070,7 +10083,7 @@
               "SKIP_INVOICE",
               "PREPARE_INVOICE"
             ],
-            "description": "청구서 없이 넘어가기 또는 청구서 작성 중 하나를 보냅니다."
+            "description": "받을 돈이 남아 있으면 필수입니다. 청구서 없이 넘어가기 또는 청구서 작성 중 하나를 보냅니다. 받을 돈이 0원이면 생략하며, 보내도 무시합니다."
           }
         }
       },
@@ -12437,7 +12450,7 @@
           "fullyPaidAt": {
             "type": "string",
             "format": "date-time",
-            "description": "전액 입금 완료 시각"
+            "description": "받은 돈이 견적서 총금액(청구 항목 포함)에 이른 시각입니다. 작업 완료 전에 전액을 받았다면 거래 단계가 입금 완료로 바뀌기 전에도 값이 있을 수 있습니다."
           },
           "estimate": {
             "$ref": "#/components/schemas/EstimateResponse"
@@ -12511,7 +12524,7 @@
           "fullyPaidAt": {
             "type": "string",
             "format": "date-time",
-            "description": "전액 입금 완료 시각"
+            "description": "받은 돈이 견적서 총금액(청구 항목 포함)에 이른 시각입니다. 작업 완료 전에 전액을 받았다면 거래 단계가 입금 완료로 바뀌기 전에도 값이 있을 수 있습니다."
           },
           "receivedAmount": {
             "type": "integer",
@@ -13184,7 +13197,7 @@
           "fullyPaidAt": {
             "type": "string",
             "format": "date-time",
-            "description": "전액 입금 완료 시각"
+            "description": "받은 돈이 견적서 총금액(청구 항목 포함)에 이른 시각입니다. 작업 완료 전에 전액을 받았다면 거래 단계가 입금 완료로 바뀌기 전에도 값이 있을 수 있습니다."
           },
           "receivedAmount": {
             "type": "integer",

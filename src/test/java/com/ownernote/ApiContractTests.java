@@ -105,6 +105,21 @@ class ApiContractTests {
     }
 
     @Test
+    @DisplayName("작업 완료 전에 전액을 받은 거래는 청구 방법 없이 작업 완료하면 바로 입금 완료가 된다")
+    void completeWorkWithoutInvoiceChoiceWhenFullyPaid() throws IOException {
+        JsonNode schema = specification().path("components").path("schemas").path("CompleteWorkRequest");
+        assertThat(schema.has("required")).isFalse();
+        assertThat(specification().path("paths").path(COMPLETE_WORK_PATH).path("post").path("requestBody").path("required").asBoolean())
+                .isFalse();
+
+        CompleteWorkResponse response = completeWorkExample("fullyPaid", null);
+
+        assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
+        assertThat(response.remainingAmount()).isZero();
+        assertThat(serialize(response).has("invoiceAction")).isFalse();
+    }
+
+    @Test
     @DisplayName("거래 목록은 정렬 값을 받지 않고 카드에 필요한 필드만 반환한다")
     void showCardFieldsWithoutClientSort() throws IOException {
         JsonNode operation = specification().path("paths").path(DEALS_PATH).path("get");

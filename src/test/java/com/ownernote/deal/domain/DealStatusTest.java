@@ -36,8 +36,8 @@ class DealStatusTest {
         Map<DealStatus, Set<DealStatus>> allowed = Map.of(
                 DealStatus.ESTIMATE_SENT, EnumSet.of(DealStatus.ESTIMATE_VIEWED, DealStatus.ESTIMATE_CONFIRMED),
                 DealStatus.ESTIMATE_VIEWED, EnumSet.of(DealStatus.ESTIMATE_CONFIRMED),
-                DealStatus.ESTIMATE_CONFIRMED, EnumSet.of(DealStatus.WORK_IN_PROGRESS, DealStatus.PAYMENT_COMPLETED),
-                DealStatus.WORK_IN_PROGRESS, EnumSet.of(DealStatus.WORK_COMPLETED, DealStatus.PAYMENT_COMPLETED),
+                DealStatus.ESTIMATE_CONFIRMED, EnumSet.of(DealStatus.WORK_IN_PROGRESS),
+                DealStatus.WORK_IN_PROGRESS, EnumSet.of(DealStatus.WORK_COMPLETED),
                 DealStatus.WORK_COMPLETED, EnumSet.of(DealStatus.PAYMENT_PENDING, DealStatus.PAYMENT_COMPLETED),
                 DealStatus.PAYMENT_PENDING, EnumSet.of(DealStatus.PAYMENT_COMPLETED),
                 DealStatus.PAYMENT_COMPLETED, EnumSet.of(DealStatus.PAYMENT_PENDING));

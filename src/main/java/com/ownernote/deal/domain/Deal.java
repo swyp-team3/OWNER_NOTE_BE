@@ -95,6 +95,11 @@ public class Deal extends BaseTimeEntity {
         this.completedAt = completedAt;
     }
 
+    public void completeWorkWithFullPayment(LocalDateTime completedAt) {
+        completeWork(completedAt);
+        completePayment(completedAt);
+    }
+
     public void sendInvoice(LocalDateTime changedAt) {
         if (invoiceAction == InvoiceAction.SENT) {
             throw new BusinessException(DealErrorCode.INVOICE_ALREADY_ISSUED, "청구서는 한 번만 보낼 수 있습니다.");

@@ -194,6 +194,42 @@ class DealTest {
         }
 
         @Test
+        @DisplayName("작업 중인 거래를 전액을 이미 받은 채 작업 완료하면 청구 처리 없이 바로 입금 완료로 바꾼다")
+        void completesWorkWithFullPayment() {
+            Deal deal = workInProgressDeal();
+
+            deal.completeWorkWithFullPayment(NOW.plusHours(1));
+
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
+            assertThat(deal.getCompletedAt()).isEqualTo(NOW.plusHours(1));
+            assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusHours(1));
+            assertThat(deal.getInvoiceAction()).isNull();
+        }
+
+        @Test
+        @DisplayName("작업 중이 아닌 거래는 전액을 받았어도 작업 완료할 수 없고 상태를 바꾸지 않는다")
+        void rejectsWorkCompletionWithFullPaymentWhenNotInProgress() {
+            Deal deal = confirmedDeal();
+
+            assertBusinessError(() -> deal.completeWorkWithFullPayment(NOW), DealErrorCode.INVALID_DEAL_STATUS);
+
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.ESTIMATE_CONFIRMED);
+            assertThat(deal.getCompletedAt()).isNull();
+        }
+
+        @Test
+        @DisplayName("작업 완료와 함께 입금 완료된 거래도 청구서를 보낸 적이 없으면 추가로 보낼 수 있다")
+        void sendsAdditionalInvoiceAfterCompletingWithFullPayment() {
+            Deal deal = workInProgressDeal();
+            deal.completeWorkWithFullPayment(NOW);
+
+            deal.sendInvoice(NOW.plusHours(1));
+
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
+            assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SENT);
+        }
+
+        @Test
         @DisplayName("작업 중이 아닌 거래는 작업 완료할 수 없다")
         void rejectsDealNotInProgress() {
             Deal deal = confirmedDeal();
@@ -320,25 +356,16 @@ class DealTest {
         }
 
         @Test
-        @DisplayName("견적 확정 거래도 전액을 받으면 작업 완료 없이 입금 완료로 바꾼다")
-        void completesPaymentOfConfirmedDeal() {
-            Deal deal = confirmedDeal();
+        @DisplayName("작업 완료 전에는 전액을 받아도 입금 완료로 바꿀 수 없다")
+        void rejectsBeforeWorkCompleted() {
+            Deal confirmed = confirmedDeal();
+            Deal inProgress = workInProgressDeal();
 
-            deal.completePayment(NOW);
+            assertBusinessError(() -> confirmed.completePayment(NOW), DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> inProgress.completePayment(NOW), DealErrorCode.INVALID_DEAL_STATUS);
 
-            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
-            assertThat(deal.getCompletedAt()).isNull();
-        }
-
-        @Test
-        @DisplayName("작업 중인 거래도 전액을 받으면 작업 완료 없이 입금 완료로 바꾼다")
-        void completesPaymentOfDealInProgress() {
-            Deal deal = workInProgressDeal();
-
-            deal.completePayment(NOW);
-
-            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
-            assertThat(deal.getCompletedAt()).isNull();
+            assertThat(confirmed.getStatus()).isEqualTo(DealStatus.ESTIMATE_CONFIRMED);
+            assertThat(inProgress.getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
         }
 
         @Test
@@ -352,7 +379,7 @@ class DealTest {
         @Test
         @DisplayName("입금 완료된 거래는 작업 완료 처리할 수 없다")
         void rejectsWorkCompletionAfterPaymentCompleted() {
-            Deal deal = workInProgressDeal();
+            Deal deal = workCompletedDeal();
             deal.completePayment(NOW);
 
             assertBusinessError(() -> deal.completeWork(NOW), DealErrorCode.INVALID_DEAL_STATUS);
