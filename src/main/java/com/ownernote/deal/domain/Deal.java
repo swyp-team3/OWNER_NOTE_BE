@@ -48,9 +48,8 @@ public class Deal extends BaseTimeEntity {
     @Column(nullable = false)
     private LocalDateTime statusChangedAt;
 
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20)
-    private InvoiceAction invoiceAction;
+    @Column(nullable = false)
+    private boolean invoiceSkipped;
 
     private LocalDate paymentDueDate;
 
@@ -124,12 +123,29 @@ public class Deal extends BaseTimeEntity {
         completePayment(completedAt);
     }
 
-    public void sendInvoice(LocalDateTime changedAt) {
-        if (invoiceAction == InvoiceAction.SENT) {
+    /**
+     * 청구서를 작성할 수 있는 거래인지 확인한다. 작업 완료 거래, 또는 청구서 없이 입금 완료가 된 거래만 작성할 수 있다.
+     * 청구서를 건너뛴 거래는 입금 완료가 된 뒤에도 작성할 수 없다.
+     */
+    public void validateInvoiceable(boolean invoiceExists) {
+        if (invoiceExists) {
             throw new BusinessException(DealErrorCode.INVOICE_ALREADY_ISSUED, "청구서는 한 번만 보낼 수 있습니다.");
         }
+        if (invoiceSkipped) {
+            throw new BusinessException(DealErrorCode.INVALID_DEAL_STATUS, "청구서를 건너뛴 거래는 청구서를 보낼 수 없습니다.");
+        }
+        if (status != DealStatus.WORK_COMPLETED && status != DealStatus.PAYMENT_COMPLETED) {
+            throw new BusinessException(
+                    DealErrorCode.INVALID_DEAL_STATUS,
+                    "청구서는 작업 완료 또는 입금 완료 거래에서만 작성할 수 있습니다. 현재 상태: %s".formatted(status));
+        }
+    }
+
+    public void sendInvoice(LocalDateTime changedAt) {
+        if (invoiceSkipped) {
+            throw new BusinessException(DealErrorCode.INVALID_DEAL_STATUS, "청구서를 건너뛴 거래는 청구서를 보낼 수 없습니다.");
+        }
         transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
-        this.invoiceAction = InvoiceAction.SENT;
     }
 
     public void skipInvoice(LocalDateTime changedAt) {
@@ -139,7 +155,7 @@ public class Deal extends BaseTimeEntity {
                     "청구 건너뛰기는 작업 완료 상태에서만 할 수 있습니다. 현재 상태: %s".formatted(status));
         }
         transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
-        this.invoiceAction = InvoiceAction.SKIPPED;
+        this.invoiceSkipped = true;
     }
 
     public void completePayment(LocalDateTime changedAt) {

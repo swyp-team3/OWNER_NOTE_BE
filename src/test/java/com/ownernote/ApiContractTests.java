@@ -15,12 +15,13 @@ import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.estimate.controller.dto.CreateDealRequest;
 import com.ownernote.estimate.controller.dto.EstimateParseResult;
 import com.ownernote.estimate.controller.dto.SharedDocumentResponse;
-import com.ownernote.invoice.controller.dto.InvoiceAction;
 import com.ownernote.invoice.controller.dto.InvoiceContextPayment;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
 import com.ownernote.invoice.controller.dto.InvoicePreviewResponse;
 import com.ownernote.invoice.controller.dto.SendInvoiceResponse;
+import com.ownernote.deal.controller.dto.WorkProgressResponse;
 import com.ownernote.payment.controller.dto.ChangePaymentDueDateRequest;
+import com.ownernote.payment.controller.dto.PaymentChangeResponse;
 import com.ownernote.payment.controller.dto.SettlementListResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ import java.io.InputStream;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -107,13 +109,13 @@ class ApiContractTests {
 
     @Test
     @DisplayName("작업 완료는 요청 본문을 받지 않고 응답에 청구 처리 결과를 싣지 않는다")
-    void completeWorkHasNoRequestBodyAndNoInvoiceAction() throws IOException {
+    void completeWorkHasNoRequestBodyAndNoInvoiceSkipped() throws IOException {
         JsonNode operation = specification().path("paths").path(COMPLETE_WORK_PATH).path("post");
 
         assertThat(operation.has("requestBody")).isFalse();
         assertThat(specification().path("components").path("schemas").has("CompleteWorkRequest")).isFalse();
         assertThat(specification().path("components").path("schemas").path("CompleteWorkResponse")
-                .path("properties").has("invoiceAction")).isFalse();
+                .path("properties").has("invoiceSkipped")).isFalse();
     }
 
     @Test
@@ -309,7 +311,7 @@ class ApiContractTests {
         JsonNode sent = example(DEAL_DETAIL_PATH + "/invoice", "post", "responses/200", "additionalCharge");
         SendInvoiceResponse issued = mapper.treeToValue(sent, SendInvoiceResponse.class);
         assertThat(issued.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
-        assertThat(issued.invoiceAction()).isEqualTo(InvoiceAction.SENT);
+        assertThat(issued.invoice()).isNotNull();
         assertThat(issued.invoice().receivedAmountAtIssue()).isEqualTo(prepaid.receivedAmount());
         assertThat(issued.invoice().remainingAmount()).isEqualTo(estimate.invoiceAmount());
         assertThat(issued.invoice().payments().getFirst().amount()).isEqualTo(160_000L);
@@ -328,6 +330,39 @@ class ApiContractTests {
             assertThat(context.payments()).allSatisfy(payment ->
                     assertThat(payment.depositCoveredAmount()).isLessThanOrEqualTo(payment.amount()));
         }
+    }
+
+    @Test
+    @DisplayName("청구 건너뜀 여부는 청구서 처리 enum 없이 필수 boolean으로 내려주고 청구서 발송 응답에는 싣지 않는다")
+    void exposeInvoiceSkippedAsRequiredBoolean() throws IOException {
+        JsonNode schemas = specification().path("components").path("schemas");
+
+        assertThat(schemas.has("InvoiceAction")).isFalse();
+        for (String name : List.of("DealDetailResponse", "WorkProgressResponse", "PaymentChangeResponse", "SettlementListItem")) {
+            JsonNode schema = schemas.path(name);
+            assertThat(schema.path("properties").path("invoiceSkipped").path("type").asString()).isEqualTo("boolean");
+            assertThat(schema.path("properties").has("invoiceAction")).isFalse();
+            assertThat(schema.path("required")).extracting(JsonNode::asString).contains("invoiceSkipped");
+        }
+        assertThat(schemas.path("SendInvoiceResponse").path("properties").has("invoiceAction")).isFalse();
+        assertThat(schemas.path("SendInvoiceResponse").path("properties").has("invoiceSkipped")).isFalse();
+    }
+
+    @Test
+    @DisplayName("청구서를 건너뛴 거래의 입금 변경 응답 예시는 invoiceSkipped가 true이고 청구서를 보낸 거래의 상세는 false다")
+    void showInvoiceSkippedInExamples() throws IOException {
+        String paymentPath = DEAL_DETAIL_PATH + "/payments/{paymentId}";
+
+        PaymentChangeResponse updated = mapper.treeToValue(
+                example(paymentPath, "patch", "responses/200", "example"), PaymentChangeResponse.class);
+        WorkProgressResponse deleted = mapper.treeToValue(
+                example(paymentPath, "delete", "responses/200", "example"), WorkProgressResponse.class);
+        DealDetailResponse detail = mapper.treeToValue(
+                example(DEAL_DETAIL_PATH, "get", "responses/200", "invoiceSent"), DealDetailResponse.class);
+
+        assertThat(updated.invoiceSkipped()).isTrue();
+        assertThat(deleted.invoiceSkipped()).isTrue();
+        assertThat(detail.invoiceSkipped()).isFalse();
     }
 
     private CompleteWorkResponse completeWorkExample(String name) throws IOException {

@@ -2,13 +2,12 @@ package com.ownernote.payment.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ownernote.deal.domain.DealStatus;
-import com.ownernote.invoice.controller.dto.InvoiceAction;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 /**
- * 생략 가능한 필드: statusChangedAt, workScheduledDate, paymentDueDate, customerName, invoiceAction
+ * 생략 가능한 필드: statusChangedAt, workScheduledDate, paymentDueDate, customerName
  * statusChangedAt은 거래가 현재 상태로 바뀐 시각입니다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -24,7 +23,7 @@ public record SettlementListItem(
         String customerName,
         Long totalAmount,
         OffsetDateTime updatedAt,
-        InvoiceAction invoiceAction,
+        Boolean invoiceSkipped,
         Integer viewCount
 ) {
 }

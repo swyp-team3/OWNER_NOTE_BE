@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DealTest {
@@ -28,7 +29,7 @@ class DealTest {
         Deal deal = newDeal();
 
         assertThat(deal.getStatus()).isEqualTo(DealStatus.ESTIMATE_SENT);
-        assertThat(deal.getInvoiceAction()).isNull();
+        assertThat(deal.isInvoiceSkipped()).isFalse();
     }
 
     @Test
@@ -248,7 +249,7 @@ class DealTest {
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
             assertThat(deal.getCompletedAt()).isEqualTo(NOW);
-            assertThat(deal.getInvoiceAction()).isNull();
+            assertThat(deal.isInvoiceSkipped()).isFalse();
         }
 
         @Test
@@ -261,7 +262,7 @@ class DealTest {
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
             assertThat(deal.getCompletedAt()).isEqualTo(NOW.plusHours(1));
             assertThat(deal.getStatusChangedAt()).isEqualTo(NOW.plusHours(1));
-            assertThat(deal.getInvoiceAction()).isNull();
+            assertThat(deal.isInvoiceSkipped()).isFalse();
         }
 
         @Test
@@ -284,7 +285,6 @@ class DealTest {
             deal.sendInvoice(NOW.plusHours(1));
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
-            assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SENT);
         }
 
         @Test
@@ -309,7 +309,7 @@ class DealTest {
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
             assertThat(deal.getCompletedAt()).isEqualTo(NOW.plusHours(1));
-            assertThat(deal.getInvoiceAction()).isNull();
+            assertThat(deal.isInvoiceSkipped()).isFalse();
         }
 
         @Test
@@ -321,7 +321,7 @@ class DealTest {
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
             assertThat(deal.getCompletedAt()).isEqualTo(NOW.plusHours(1));
-            assertThat(deal.getInvoiceAction()).isNull();
+            assertThat(deal.isInvoiceSkipped()).isFalse();
         }
 
         @Test
@@ -342,25 +342,24 @@ class DealTest {
     class HandleInvoice {
 
         @Test
-        @DisplayName("청구서를 보내면 청구/입금대기로 바꾸고 청구서 발송으로 기록한다")
+        @DisplayName("청구서를 보내면 청구/입금대기로 바꾸고 건너뜀으로 기록하지 않는다")
         void sendsInvoice() {
             Deal deal = workCompletedDeal();
 
             deal.sendInvoice(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
-            assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SENT);
         }
 
         @Test
-        @DisplayName("청구서를 건너뛰면 청구/입금대기로 바꾸고 청구 건너뛰기로 기록한다")
+        @DisplayName("청구서를 건너뛰면 청구/입금대기로 바꾸고 건너뜀으로 기록한다")
         void skipsInvoice() {
             Deal deal = workCompletedDeal();
 
             deal.skipInvoice(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
-            assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SKIPPED);
+            assertThat(deal.isInvoiceSkipped()).isTrue();
         }
 
         @Test
@@ -381,32 +380,19 @@ class DealTest {
             deal.sendInvoice(NOW);
 
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
-            assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SENT);
             assertThat(deal.getCompletedAt()).isEqualTo(NOW);
         }
 
         @Test
-        @DisplayName("청구서를 건너뛰고 입금 완료된 거래는 추가로 청구서를 보낼 수 있다")
-        void sendsInvoiceAfterSkippedAndPaid() {
+        @DisplayName("청구서를 건너뛴 거래는 입금 완료가 된 뒤에도 청구서를 보낼 수 없고 건너뜀 기록을 유지한다")
+        void rejectsInvoiceAfterSkippedAndPaid() {
             Deal deal = workCompletedDeal();
             deal.skipInvoice(NOW);
             deal.completePayment(NOW);
 
-            deal.sendInvoice(NOW);
-
-            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
-            assertThat(deal.getInvoiceAction()).isEqualTo(InvoiceAction.SENT);
-        }
-
-        @Test
-        @DisplayName("청구서를 이미 보낸 거래는 입금 완료 후에도 다시 보낼 수 없다")
-        void rejectsSecondInvoiceAfterSent() {
-            Deal deal = workCompletedDeal();
-            deal.sendInvoice(NOW);
-            deal.completePayment(NOW);
-
-            assertBusinessError(() -> deal.sendInvoice(NOW), DealErrorCode.INVOICE_ALREADY_ISSUED);
+            assertBusinessError(() -> deal.sendInvoice(NOW), DealErrorCode.INVALID_DEAL_STATUS);
             assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
+            assertThat(deal.isInvoiceSkipped()).isTrue();
         }
 
         @Test
@@ -426,6 +412,51 @@ class DealTest {
 
             assertBusinessError(() -> deal.sendInvoice(NOW), DealErrorCode.INVALID_DEAL_STATUS);
             assertBusinessError(() -> deal.skipInvoice(NOW), DealErrorCode.INVALID_DEAL_STATUS);
+        }
+    }
+
+    @Nested
+    @DisplayName("청구서 작성 가능 여부 확인")
+    class ValidateInvoiceable {
+
+        @ParameterizedTest
+        @EnumSource(value = DealStatus.class, names = {"WORK_COMPLETED", "PAYMENT_COMPLETED"})
+        @DisplayName("작업 완료 거래와 청구서 없이 입금 완료가 된 거래는 청구서를 작성할 수 있다")
+        void allowsWorkCompletedAndPaymentCompletedWithoutInvoice(DealStatus status) {
+            Deal deal = dealOf(status);
+
+            assertThatCode(() -> deal.validateInvoiceable(false)).doesNotThrowAnyException();
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = DealStatus.class, names = {"ESTIMATE_SENT", "ESTIMATE_VIEWED", "ESTIMATE_CONFIRMED", "WORK_IN_PROGRESS"})
+        @DisplayName("작업을 완료하기 전 거래는 INVALID_DEAL_STATUS로 거절한다")
+        void rejectsBeforeWorkCompleted(DealStatus status) {
+            assertBusinessError(() -> dealOf(status).validateInvoiceable(false), DealErrorCode.INVALID_DEAL_STATUS);
+        }
+
+        @Test
+        @DisplayName("청구서를 건너뛴 청구/입금대기 거래는 INVALID_DEAL_STATUS로 거절한다")
+        void rejectsSkippedPaymentPending() {
+            assertBusinessError(() -> dealOf(DealStatus.PAYMENT_PENDING).validateInvoiceable(false), DealErrorCode.INVALID_DEAL_STATUS);
+        }
+
+        @Test
+        @DisplayName("청구서를 건너뛰고 입금 완료가 된 거래도 INVALID_DEAL_STATUS로 거절한다")
+        void rejectsSkippedAndPaid() {
+            Deal deal = dealOf(DealStatus.PAYMENT_PENDING);
+            deal.completePayment(NOW);
+
+            assertBusinessError(() -> deal.validateInvoiceable(false), DealErrorCode.INVALID_DEAL_STATUS);
+        }
+
+        @Test
+        @DisplayName("청구서가 이미 있으면 INVOICE_ALREADY_ISSUED로 거절한다")
+        void rejectsAlreadyIssued() {
+            Deal deal = workCompletedDeal();
+            deal.sendInvoice(NOW);
+
+            assertBusinessError(() -> deal.validateInvoiceable(true), DealErrorCode.INVOICE_ALREADY_ISSUED);
         }
     }
 

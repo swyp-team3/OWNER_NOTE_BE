@@ -837,12 +837,12 @@ class DealIntegrationTest {
                     .andExpect(jsonPath("$.workCompletedAt").value(endsWith("+09:00")))
                     .andExpect(jsonPath("$.receivedAmount").value(100_000))
                     .andExpect(jsonPath("$.remainingAmount").value(200_000))
-                    .andExpect(jsonPath("$.invoiceAction").doesNotExist());
+                    .andExpect(jsonPath("$.invoiceSkipped").doesNotExist());
 
             Deal deal = dealRepository.findById(dealId).orElseThrow();
             assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
             assertThat(deal.getCompletedAt()).isNotNull();
-            assertThat(deal.getInvoiceAction()).isNull();
+            assertThat(deal.isInvoiceSkipped()).isFalse();
         }
 
         @Test

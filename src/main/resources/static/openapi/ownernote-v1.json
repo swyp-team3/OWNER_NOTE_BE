@@ -4640,6 +4640,7 @@
                       "dealId": "301",
                       "name": "에어컨 청소",
                       "status": "WORK_IN_PROGRESS",
+                      "invoiceSkipped": false,
                       "paymentDueDate": "2026-12-31",
                       "receivedAmount": 50000,
                       "remainingAmount": 110000,
@@ -4774,7 +4775,7 @@
                       ],
                       "sendRequestedAt": "2026-12-27T18:00:00+09:00",
                       "workCompletedAt": "2026-12-28T16:00:00+09:00",
-                      "invoiceAction": "SENT",
+                      "invoiceSkipped": false,
                       "invoiceId": "601",
                       "invoice": {
                         "invoiceId": "601",
@@ -5645,7 +5646,7 @@
         ],
         "operationId": "getInvoiceContext",
         "summary": "청구서 작성 데이터",
-        "description": "범위 확인 · 로그인\n\n청구서를 작성할 때 보여줄 거래, 확정 견적서, 입금 내역을 조회합니다. 견적서는 취소되지 않은 현재 견적서 1개를 기준으로 합니다.\n\n작업 완료(WORK_COMPLETED) 거래에서 호출합니다. 전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 청구서를 건너뛴 청구/입금대기(PAYMENT_PENDING) 거래를 포함해 그 밖의 단계에서는 INVALID_DEAL_STATUS(409)이고, 이미 청구서를 발행한 거래는 INVOICE_ALREADY_ISSUED(409)입니다.",
+        "description": "범위 확인 · 로그인\n\n청구서를 작성할 때 보여줄 거래, 확정 견적서, 입금 내역을 조회합니다. 견적서는 취소되지 않은 현재 견적서 1개를 기준으로 합니다.\n\n작업 완료(WORK_COMPLETED) 거래에서 호출합니다. 전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 청구서를 건너뛴 거래는 입금 완료가 된 뒤에도 청구서를 작성할 수 없고, 그 밖의 단계에서도 INVALID_DEAL_STATUS(409)입니다. 이미 청구서를 발행한 거래는 INVOICE_ALREADY_ISSUED(409)입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -6232,7 +6233,6 @@
                     "value": {
                       "dealId": "301",
                       "status": "PAYMENT_PENDING",
-                      "invoiceAction": "SENT",
                       "invoice": {
                         "invoiceId": "601",
                         "invoiceNumber": "I-20261228-01",
@@ -6280,7 +6280,6 @@
                     "value": {
                       "dealId": "301",
                       "status": "PAYMENT_PENDING",
-                      "invoiceAction": "SENT",
                       "invoice": {
                         "invoiceId": "601",
                         "invoiceNumber": "I-20261228-01",
@@ -7605,6 +7604,7 @@
                       },
                       "dealId": "301",
                       "status": "WORK_IN_PROGRESS",
+                      "invoiceSkipped": false,
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "receivedAmount": 50000,
                       "remainingAmount": 110000
@@ -7621,6 +7621,7 @@
                       },
                       "dealId": "301",
                       "status": "PAYMENT_COMPLETED",
+                      "invoiceSkipped": false,
                       "workConfirmedAt": "2026-12-27T18:10:00+09:00",
                       "fullyPaidAt": "2026-12-27T19:00:00+09:00",
                       "receivedAmount": 160000,
@@ -7901,7 +7902,7 @@
                       "receivedAmount": 100000,
                       "remainingAmount": 60000,
                       "workCompletedAt": "2026-12-28T16:00:00+09:00",
-                      "invoiceAction": "SKIPPED",
+                      "invoiceSkipped": true,
                       "payment": {
                         "paymentId": "701",
                         "amount": 100000,
@@ -8187,7 +8188,7 @@
                       "receivedAmount": 0,
                       "remainingAmount": 160000,
                       "workCompletedAt": "2026-12-28T16:00:00+09:00",
-                      "invoiceAction": "SKIPPED"
+                      "invoiceSkipped": true
                     }
                   }
                 }
@@ -8401,7 +8402,7 @@
                           "updatedAt": "2026-12-27T18:10:00+09:00",
                           "statusChangedAt": "2026-12-25T09:00:00+09:00",
                           "viewCount": 1,
-                          "invoiceAction": "SENT",
+                          "invoiceSkipped": false,
                           "workScheduledDate": "2026-12-27"
                         },
                         {
@@ -8416,7 +8417,7 @@
                           "updatedAt": "2026-12-27T18:10:00+09:00",
                           "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
-                          "invoiceAction": "SENT",
+                          "invoiceSkipped": false,
                           "workScheduledDate": "2026-12-27"
                         }
                       ],
@@ -8451,7 +8452,7 @@
                           "updatedAt": "2026-12-27T18:10:00+09:00",
                           "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
-                          "invoiceAction": "SENT",
+                          "invoiceSkipped": false,
                           "workScheduledDate": "2026-12-27"
                         },
                         {
@@ -8466,7 +8467,7 @@
                           "updatedAt": "2026-12-27T18:10:00+09:00",
                           "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
-                          "invoiceAction": "SENT",
+                          "invoiceSkipped": false,
                           "workScheduledDate": "2026-12-27"
                         }
                       ],
@@ -8501,7 +8502,7 @@
                           "updatedAt": "2026-12-27T18:10:00+09:00",
                           "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
-                          "invoiceAction": "SENT",
+                          "invoiceSkipped": false,
                           "workScheduledDate": "2026-12-27"
                         }
                       ],
@@ -8536,7 +8537,7 @@
                           "updatedAt": "2026-12-27T18:10:00+09:00",
                           "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
-                          "invoiceAction": "SENT",
+                          "invoiceSkipped": false,
                           "workScheduledDate": "2026-12-27"
                         },
                         {
@@ -8551,7 +8552,7 @@
                           "updatedAt": "2026-12-27T18:10:00+09:00",
                           "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
-                          "invoiceAction": "SENT",
+                          "invoiceSkipped": false,
                           "workScheduledDate": "2026-12-27"
                         }
                       ],
@@ -8586,7 +8587,7 @@
                           "updatedAt": "2026-12-27T18:10:00+09:00",
                           "statusChangedAt": "2026-12-27T09:00:00+09:00",
                           "viewCount": 1,
-                          "invoiceAction": "SENT",
+                          "invoiceSkipped": false,
                           "workScheduledDate": "2026-12-27"
                         }
                       ],
@@ -10603,14 +10604,6 @@
         ],
         "description": "ESTIMATE_SENT 보냄, ESTIMATE_VIEWED 고객 열람, ESTIMATE_CONFIRMED 견적 확정, WORK_IN_PROGRESS 작업 중, WORK_COMPLETED 작업 완료, PAYMENT_PENDING 청구·입금 대기, PAYMENT_COMPLETED 입금 완료"
       },
-      "InvoiceAction": {
-        "type": "string",
-        "enum": [
-          "SENT",
-          "SKIPPED"
-        ],
-        "description": "SENT 발송, SKIPPED 건너뜀"
-      },
       "EstimateStatus": {
         "type": "string",
         "enum": [
@@ -12290,8 +12283,9 @@
             "format": "date-time",
             "description": "작업 완료 일시"
           },
-          "invoiceAction": {
-            "$ref": "#/components/schemas/InvoiceAction"
+          "invoiceSkipped": {
+            "type": "boolean",
+            "description": "청구서를 건너뛴 거래이면 true입니다. 한 번 true가 되면 입금 완료가 된 뒤에도 바뀌지 않고 청구서를 보낼 수 없습니다."
           },
           "fullyPaidAt": {
             "type": "string",
@@ -12338,6 +12332,7 @@
           "dealId",
           "name",
           "status",
+          "invoiceSkipped",
           "receivedAmount",
           "remainingAmount",
           "estimate",
@@ -12395,8 +12390,9 @@
             "format": "date-time",
             "description": "작업 완료 일시"
           },
-          "invoiceAction": {
-            "$ref": "#/components/schemas/InvoiceAction"
+          "invoiceSkipped": {
+            "type": "boolean",
+            "description": "청구서를 건너뛴 거래이면 true입니다. 한 번 true가 되면 입금 완료가 된 뒤에도 바뀌지 않고 청구서를 보낼 수 없습니다."
           },
           "fullyPaidAt": {
             "type": "string",
@@ -12421,6 +12417,7 @@
         "required": [
           "dealId",
           "status",
+          "invoiceSkipped",
           "receivedAmount",
           "remainingAmount"
         ]
@@ -12920,9 +12917,6 @@
           "status": {
             "$ref": "#/components/schemas/DealStatus"
           },
-          "invoiceAction": {
-            "$ref": "#/components/schemas/InvoiceAction"
-          },
           "invoice": {
             "$ref": "#/components/schemas/InvoiceResponse"
           },
@@ -13118,8 +13112,9 @@
             "format": "date-time",
             "description": "작업 완료 일시"
           },
-          "invoiceAction": {
-            "$ref": "#/components/schemas/InvoiceAction"
+          "invoiceSkipped": {
+            "type": "boolean",
+            "description": "청구서를 건너뛴 거래이면 true입니다. 한 번 true가 되면 입금 완료가 된 뒤에도 바뀌지 않고 청구서를 보낼 수 없습니다."
           },
           "fullyPaidAt": {
             "type": "string",
@@ -13145,6 +13140,7 @@
           "payment",
           "dealId",
           "status",
+          "invoiceSkipped",
           "receivedAmount",
           "remainingAmount"
         ]
@@ -13205,8 +13201,9 @@
             "format": "date-time",
             "description": "거래를 마지막으로 변경한 시각입니다."
           },
-          "invoiceAction": {
-            "$ref": "#/components/schemas/InvoiceAction"
+          "invoiceSkipped": {
+            "type": "boolean",
+            "description": "청구서를 건너뛴 거래이면 true입니다. 한 번 true가 되면 입금 완료가 된 뒤에도 바뀌지 않고 청구서를 보낼 수 없습니다."
           },
           "statusChangedAt": {
             "type": "string",
@@ -13229,6 +13226,7 @@
           "dealId",
           "name",
           "status",
+          "invoiceSkipped",
           "receivedAmount",
           "remainingAmount",
           "totalAmount",
