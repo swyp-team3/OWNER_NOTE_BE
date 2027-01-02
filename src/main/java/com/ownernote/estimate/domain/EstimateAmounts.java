@@ -20,9 +20,6 @@ public record EstimateAmounts(
         Money depositAmount
 ) {
 
-    private static final BigDecimal VAT_RATE = new BigDecimal("0.1");
-    private static final BigDecimal VAT_INCLUDED_RATE = new BigDecimal("1.1");
-
     /** API 명세의 금액 최댓값. */
     private static final Money MAX_TOTAL_AMOUNT = new Money(9_007_199_254_740_991L);
 
@@ -42,9 +39,8 @@ public record EstimateAmounts(
         try {
             for (EstimateItem item : items) {
                 Money lineAmount = item.calculateLineAmount();
-                Money lineSupplyAmount = supplyAmountOf(item.getVatType(), lineAmount);
-                supplyAmount = supplyAmount.plus(lineSupplyAmount);
-                vatAmount = vatAmount.plus(vatAmountOf(item.getVatType(), lineAmount, lineSupplyAmount));
+                supplyAmount = supplyAmount.plus(item.getVatType().supplyAmountOf(lineAmount));
+                vatAmount = vatAmount.plus(item.getVatType().vatAmountOf(lineAmount));
             }
             totalAmount = supplyAmount.plus(vatAmount);
         } catch (ArithmeticException exception) {
@@ -66,17 +62,5 @@ public record EstimateAmounts(
         }
 
         return new EstimateAmounts(supplyAmount, vatAmount, totalAmount, depositAmount);
-    }
-
-    private static Money supplyAmountOf(VatType vatType, Money lineAmount) {
-        return vatType == VatType.INCLUSIVE ? lineAmount.divide(VAT_INCLUDED_RATE) : lineAmount;
-    }
-
-    private static Money vatAmountOf(VatType vatType, Money lineAmount, Money supplyAmount) {
-        return switch (vatType) {
-            case EXCLUSIVE -> supplyAmount.multiply(VAT_RATE);
-            case INCLUSIVE -> lineAmount.minus(supplyAmount);
-            case NOT_APPLICABLE -> Money.ZERO;
-        };
     }
 }
