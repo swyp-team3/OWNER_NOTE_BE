@@ -597,8 +597,8 @@ class DealIntegrationTest {
         }
 
         @Test
-        @DisplayName("입금 예정일이 빠른 순, 예정일 미정 입금 대기, 작업 완료 순으로 정렬하고 같은 값은 거래 ID가 큰 순서로 정렬한다")
-        void sortsByDueDateThenUndecidedPaymentPendingThenWorkCompleted() throws Exception {
+        @DisplayName("입금 예정일이 있는 거래를 상태와 관계없이 예정일이 빠른 순으로, 예정일이 없는 거래를 그 뒤에 두고 같은 값은 거래 ID가 큰 순서로 정렬한다")
+        void sortsByDueDateRegardlessOfStatusThenUndated() throws Exception {
             Long businessId = saveBusiness(1L);
             LocalDate today = LocalDate.now(clock);
             Long late = saveUnpaidDeal(businessId, "늦음", DealStatus.PAYMENT_PENDING, today.plusDays(5), 100_000);
@@ -610,13 +610,13 @@ class DealIntegrationTest {
             Long workCompletedUndated = saveUnpaidDeal(businessId, "작업 완료 2", DealStatus.WORK_COMPLETED, null, 100_000);
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
-                    .andExpect(jsonPath("$.items[0].dealId").value(tie.toString()))
-                    .andExpect(jsonPath("$.items[1].dealId").value(early.toString()))
-                    .andExpect(jsonPath("$.items[2].dealId").value(late.toString()))
-                    .andExpect(jsonPath("$.items[3].dealId").value(undecidedHigh.toString()))
-                    .andExpect(jsonPath("$.items[4].dealId").value(undecidedLow.toString()))
-                    .andExpect(jsonPath("$.items[5].dealId").value(workCompletedUndated.toString()))
-                    .andExpect(jsonPath("$.items[6].dealId").value(workCompletedDated.toString()));
+                    .andExpect(jsonPath("$.items[0].dealId").value(workCompletedDated.toString()))
+                    .andExpect(jsonPath("$.items[1].dealId").value(tie.toString()))
+                    .andExpect(jsonPath("$.items[2].dealId").value(early.toString()))
+                    .andExpect(jsonPath("$.items[3].dealId").value(late.toString()))
+                    .andExpect(jsonPath("$.items[4].dealId").value(workCompletedUndated.toString()))
+                    .andExpect(jsonPath("$.items[5].dealId").value(undecidedHigh.toString()))
+                    .andExpect(jsonPath("$.items[6].dealId").value(undecidedLow.toString()));
         }
 
         @Test
@@ -639,22 +639,28 @@ class DealIntegrationTest {
         }
 
         @Test
-        @DisplayName("예정일이 없는 입금 대기 거래와 작업 완료 거래는 예정일 미정이며 예정일과 dDay를 생략한다")
-        void returnsUndecidedWithoutDueDateAndDDay() throws Exception {
+        @DisplayName("예정일이 없는 거래만 예정일 미정이며 예정일과 dDay를 생략하고 청구 전이어도 예정일이 있으면 미정이 아니다")
+        void returnsUndecidedOnlyWhenDueDateIsMissing() throws Exception {
             Long businessId = saveBusiness(1L);
             LocalDate today = LocalDate.now(clock);
-            saveUnpaidDeal(businessId, "예정일 없는 입금 대기", DealStatus.PAYMENT_PENDING, null, 100_000);
             saveUnpaidDeal(businessId, "예정일 있는 작업 완료", DealStatus.WORK_COMPLETED, today.plusDays(3), 100_000);
+            saveUnpaidDeal(businessId, "예정일 없는 작업 완료", DealStatus.WORK_COMPLETED, null, 100_000);
+            saveUnpaidDeal(businessId, "예정일 없는 입금 대기", DealStatus.PAYMENT_PENDING, null, 100_000);
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
-                    .andExpect(jsonPath("$.items[0].name").value("예정일 없는 입금 대기"))
-                    .andExpect(jsonPath("$.items[0].paymentDueDateUndecided").value(true))
-                    .andExpect(jsonPath("$.items[0].paymentDueDate").doesNotExist())
-                    .andExpect(jsonPath("$.items[0].dDay").doesNotExist())
-                    .andExpect(jsonPath("$.items[1].name").value("예정일 있는 작업 완료"))
+                    .andExpect(jsonPath("$.items[0].name").value("예정일 있는 작업 완료"))
+                    .andExpect(jsonPath("$.items[0].status").value("WORK_COMPLETED"))
+                    .andExpect(jsonPath("$.items[0].paymentDueDateUndecided").value(false))
+                    .andExpect(jsonPath("$.items[0].paymentDueDate").value(today.plusDays(3).toString()))
+                    .andExpect(jsonPath("$.items[0].dDay").value(3))
+                    .andExpect(jsonPath("$.items[1].name").value("예정일 없는 입금 대기"))
                     .andExpect(jsonPath("$.items[1].paymentDueDateUndecided").value(true))
                     .andExpect(jsonPath("$.items[1].paymentDueDate").doesNotExist())
-                    .andExpect(jsonPath("$.items[1].dDay").doesNotExist());
+                    .andExpect(jsonPath("$.items[1].dDay").doesNotExist())
+                    .andExpect(jsonPath("$.items[2].name").value("예정일 없는 작업 완료"))
+                    .andExpect(jsonPath("$.items[2].paymentDueDateUndecided").value(true))
+                    .andExpect(jsonPath("$.items[2].paymentDueDate").doesNotExist())
+                    .andExpect(jsonPath("$.items[2].dDay").doesNotExist());
         }
 
         @Test

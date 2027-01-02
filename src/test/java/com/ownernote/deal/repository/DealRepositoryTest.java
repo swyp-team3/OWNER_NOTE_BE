@@ -320,8 +320,8 @@ class DealRepositoryTest {
         }
 
         @Test
-        @DisplayName("입금 예정일이 빠른 순, 예정일 미정 입금 대기, 작업 완료 순으로 정렬하고 같은 값은 거래 ID가 큰 순서로 정렬한다")
-        void sortsByDueDateThenUndecidedPaymentPendingThenWorkCompleted() {
+        @DisplayName("입금 예정일이 있는 거래를 상태와 관계없이 예정일이 빠른 순으로, 예정일이 없는 거래를 그 뒤에 두고 같은 값은 거래 ID가 큰 순서로 정렬한다")
+        void sortsByDueDateRegardlessOfStatusThenUndated() {
             Long late = saveUnpaid(businessId, "늦음", DealStatus.PAYMENT_PENDING, DUE.plusDays(5));
             Long undecidedLow = saveUnpaid(businessId, "미정 1", DealStatus.PAYMENT_PENDING, null);
             Long early = saveUnpaid(businessId, "빠름", DealStatus.PAYMENT_PENDING, DUE);
@@ -333,7 +333,7 @@ class DealRepositoryTest {
             var rows = dealRepository.findWorkCompletedUnpaidDeals(MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, EstimateStatus.CANCELED);
 
             assertThat(rows).extracting(WorkCompletedUnpaidDealRow::getDealId)
-                    .containsExactly(tie, early, late, undecidedHigh, undecidedLow, workCompletedUndated, workCompletedDated);
+                    .containsExactly(workCompletedDated, tie, early, late, workCompletedUndated, undecidedHigh, undecidedLow);
         }
 
         @Test

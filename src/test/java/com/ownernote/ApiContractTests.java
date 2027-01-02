@@ -177,16 +177,18 @@ class ApiContractTests {
     }
 
     @Test
-    @DisplayName("작업 완료 목록은 입금 예정일의 D-day를 보내고 예정일 미정이면 날짜와 D-day를 생략한다")
+    @DisplayName("작업 완료 목록은 입금 예정일의 D-day를 보내고 예정일이 없을 때만 미정으로 날짜와 D-day를 생략한다")
     void listWorkCompletedUnpaidDealsWithDDay() throws IOException {
         JsonNode json = example(DEALS_PATH + "/work-completed-unpaid", "get", "responses/200", "example");
         WorkCompletedUnpaidDealListResponse list = mapper.treeToValue(json, WorkCompletedUnpaidDealListResponse.class);
 
         assertThat(serialize(list)).isEqualTo(json);
-        assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("316", "315", "314", "319");
+        assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("316", "319", "315", "320", "314");
         assertThat(list.items()).extracting(deal -> deal.paymentDueDateUndecided())
-                .containsExactly(false, false, true, true);
-        assertThat(list.items()).extracting(deal -> deal.dDay()).containsExactly(0, 3, null, null);
+                .containsExactly(false, false, false, true, true);
+        assertThat(list.items()).extracting(deal -> deal.dDay()).containsExactly(0, 2, 3, null, null);
+        assertThat(list.items().get(1).status()).isEqualTo(DealStatus.WORK_COMPLETED);
+        assertThat(list.items().get(1).paymentDueDate()).isNotNull();
         assertThat(list.items().get(3).status()).isEqualTo(DealStatus.WORK_COMPLETED);
         assertThat(list.items().get(3).paymentDueDate()).isNull();
     }
