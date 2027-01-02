@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 /**
- * 생략 가능한 필드: statusChangedAt, workScheduledAt, paymentDueDate, customerName, invoiceAction
+ * 생략 가능한 필드: statusChangedAt, workScheduledDate, paymentDueDate, customerName, invoiceAction
  * statusChangedAt은 거래가 현재 상태로 바뀐 시각입니다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -17,7 +17,7 @@ public record SettlementListItem(
         String name,
         DealStatus status,
         OffsetDateTime statusChangedAt,
-        OffsetDateTime workScheduledAt,
+        LocalDate workScheduledDate,
         LocalDate paymentDueDate,
         Long receivedAmount,
         Long remainingAmount,

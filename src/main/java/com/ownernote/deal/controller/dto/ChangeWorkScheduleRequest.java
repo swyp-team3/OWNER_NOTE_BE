@@ -1,6 +1,8 @@
 package com.ownernote.deal.controller.dto;
 
-import java.time.OffsetDateTime;
+import jakarta.validation.constraints.NotNull;
 
-public record ChangeWorkScheduleRequest(OffsetDateTime workScheduledAt) {
+import java.time.LocalDate;
+
+public record ChangeWorkScheduleRequest(@NotNull LocalDate workScheduledDate) {
 }

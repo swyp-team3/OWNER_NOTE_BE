@@ -85,7 +85,7 @@ public class Estimate extends BaseTimeEntity {
 
     private String workAddress;
 
-    private LocalDateTime scheduledAt;
+    private LocalDate scheduledDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -142,7 +142,7 @@ public class Estimate extends BaseTimeEntity {
             String customerCompanyName,
             String customerRegistrationNumber,
             String workAddress,
-            LocalDateTime scheduledAt,
+            LocalDate scheduledDate,
             VatType vatType,
             Money supplyAmount,
             Money vatAmount,
@@ -171,7 +171,7 @@ public class Estimate extends BaseTimeEntity {
         this.customerCompanyName = customerCompanyName;
         this.customerRegistrationNumber = customerRegistrationNumber;
         this.workAddress = workAddress;
-        this.scheduledAt = scheduledAt;
+        this.scheduledDate = scheduledDate;
         this.vatType = vatType;
         this.supplyAmount = supplyAmount;
         this.vatAmount = vatAmount;
@@ -182,6 +182,17 @@ public class Estimate extends BaseTimeEntity {
         this.message = message;
         this.status = EstimateStatus.SENT;
         addItems(items);
+    }
+
+    /**
+     * 남은 돈 = 견적서 합계 + 추가 금액 − 차감 금액 − 이미 받은 돈. 조정 금액은 추가를 더하고 차감을 뺀 값이다.
+     */
+    public static Money remainingAmount(Money totalAmount, Money adjustmentAmount, Money receivedAmount) {
+        return totalAmount.plus(adjustmentAmount).minus(receivedAmount);
+    }
+
+    public Money remainingAmount(Money adjustmentAmount, Money receivedAmount) {
+        return remainingAmount(totalAmount, adjustmentAmount, receivedAmount);
     }
 
     public List<EstimateItem> getItems() {

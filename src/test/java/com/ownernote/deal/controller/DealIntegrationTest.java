@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,10 +34,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.CACHE_CONTROL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -115,8 +119,8 @@ class DealIntegrationTest {
 
             saveDeal(businessId, DealStatus.ESTIMATE_CONFIRMED, null, null);
             saveDeal(businessId, DealStatus.ESTIMATE_CONFIRMED, null, null);
-            saveDeal(businessId, DealStatus.WORK_IN_PROGRESS, today.atTime(10, 0), null);
-            saveDeal(businessId, DealStatus.WORK_IN_PROGRESS, today.plusDays(1).atTime(10, 0), null);
+            saveDeal(businessId, DealStatus.WORK_IN_PROGRESS, today, null);
+            saveDeal(businessId, DealStatus.WORK_IN_PROGRESS, today.plusDays(1), null);
             saveDeal(businessId, DealStatus.WORK_IN_PROGRESS, null, null);
             saveDeal(businessId, DealStatus.WORK_COMPLETED, null, null);
             saveDeal(businessId, DealStatus.PAYMENT_PENDING, null, today.minusDays(1));
@@ -399,11 +403,11 @@ class DealIntegrationTest {
         void returnsEstimateConfirmedDealsOfLoginMemberOnly() throws Exception {
             Long businessId = saveBusiness(1L);
             Long otherBusinessId = saveBusiness(2L);
-            LocalDateTime scheduledAt = LocalDateTime.of(2026, 12, 28, 9, 0);
-            saveDealScheduledAt(businessId, "내 견적 확정", DealStatus.ESTIMATE_CONFIRMED, scheduledAt);
-            saveDealScheduledAt(businessId, "보냄", DealStatus.ESTIMATE_SENT, scheduledAt);
-            saveDealScheduledAt(businessId, "작업 중", DealStatus.WORK_IN_PROGRESS, scheduledAt);
-            saveDealScheduledAt(otherBusinessId, "남의 견적 확정", DealStatus.ESTIMATE_CONFIRMED, scheduledAt);
+            LocalDate scheduledDate = LocalDate.of(2026, 12, 28);
+            saveDealScheduled(businessId, "내 견적 확정", DealStatus.ESTIMATE_CONFIRMED, scheduledDate);
+            saveDealScheduled(businessId, "보냄", DealStatus.ESTIMATE_SENT, scheduledDate);
+            saveDealScheduled(businessId, "작업 중", DealStatus.WORK_IN_PROGRESS, scheduledDate);
+            saveDealScheduled(otherBusinessId, "남의 견적 확정", DealStatus.ESTIMATE_CONFIRMED, scheduledDate);
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.items.length()").value(1))
@@ -415,11 +419,11 @@ class DealIntegrationTest {
         @DisplayName("작업 예정일이 빠른 순으로 정렬하고 일정 미정은 마지막에 두며 같은 값은 거래 ID가 큰 순서로 정렬한다")
         void sortsByWorkScheduleWithUnsetLastThenDealIdDescending() throws Exception {
             Long businessId = saveBusiness(1L);
-            Long later = saveDealScheduledAt(businessId, "늦음", DealStatus.ESTIMATE_CONFIRMED, LocalDateTime.of(2026, 12, 29, 14, 0));
-            Long unsetLow = saveDealScheduledAt(businessId, "미정 1", DealStatus.ESTIMATE_CONFIRMED, null);
-            Long earlier = saveDealScheduledAt(businessId, "빠름", DealStatus.ESTIMATE_CONFIRMED, LocalDateTime.of(2026, 12, 28, 9, 0));
-            Long unsetHigh = saveDealScheduledAt(businessId, "미정 2", DealStatus.ESTIMATE_CONFIRMED, null);
-            Long tieLow = saveDealScheduledAt(businessId, "동시 1", DealStatus.ESTIMATE_CONFIRMED, LocalDateTime.of(2026, 12, 29, 14, 0));
+            Long later = saveDealScheduled(businessId, "늦음", DealStatus.ESTIMATE_CONFIRMED, LocalDate.of(2026, 12, 29));
+            Long unsetLow = saveDealScheduled(businessId, "미정 1", DealStatus.ESTIMATE_CONFIRMED, null);
+            Long earlier = saveDealScheduled(businessId, "빠름", DealStatus.ESTIMATE_CONFIRMED, LocalDate.of(2026, 12, 28));
+            Long unsetHigh = saveDealScheduled(businessId, "미정 2", DealStatus.ESTIMATE_CONFIRMED, null);
+            Long tieLow = saveDealScheduled(businessId, "동시 1", DealStatus.ESTIMATE_CONFIRMED, LocalDate.of(2026, 12, 29));
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.items[0].dealId").value(earlier.toString()))
@@ -430,21 +434,21 @@ class DealIntegrationTest {
         }
 
         @Test
-        @DisplayName("거래명, 고객명, 한국 시간 작업 예정 일시와 요일을 반환하고 일정 미정이면 작업 예정 일시와 요일을 생략한다")
+        @DisplayName("거래명, 고객명, 작업 예정일과 요일을 반환하고 일정 미정이면 작업 예정일과 요일을 생략한다")
         void returnsCardFields() throws Exception {
             Long businessId = saveBusiness(1L);
-            Long scheduled = saveDealScheduledAt(businessId, "에어컨 1대 청소", DealStatus.ESTIMATE_CONFIRMED,
-                    LocalDateTime.of(2026, 12, 28, 9, 0), "김고객");
-            Long unset = saveDealScheduledAt(businessId, "에어컨 세척", DealStatus.ESTIMATE_CONFIRMED, null, "김고객");
+            Long scheduled = saveDealScheduled(businessId, "에어컨 1대 청소", DealStatus.ESTIMATE_CONFIRMED,
+                    LocalDate.of(2026, 12, 28), "김고객");
+            Long unset = saveDealScheduled(businessId, "에어컨 세척", DealStatus.ESTIMATE_CONFIRMED, null, "김고객");
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.items[0].dealId").value(scheduled.toString()))
                     .andExpect(jsonPath("$.items[0].name").value("에어컨 1대 청소"))
                     .andExpect(jsonPath("$.items[0].customerName").value("김고객"))
-                    .andExpect(jsonPath("$.items[0].workScheduledAt").value("2026-12-28T09:00:00+09:00"))
+                    .andExpect(jsonPath("$.items[0].workScheduledDate").value("2026-12-28"))
                     .andExpect(jsonPath("$.items[0].workScheduledDayOfWeek").value("MONDAY"))
                     .andExpect(jsonPath("$.items[1].dealId").value(unset.toString()))
-                    .andExpect(jsonPath("$.items[1].workScheduledAt").doesNotExist())
+                    .andExpect(jsonPath("$.items[1].workScheduledDate").doesNotExist())
                     .andExpect(jsonPath("$.items[1].workScheduledDayOfWeek").doesNotExist());
         }
 
@@ -452,9 +456,9 @@ class DealIntegrationTest {
         @DisplayName("totalCount는 홈 요약의 견적 확정 건수와 같다")
         void matchesSummaryCount() throws Exception {
             Long businessId = saveBusiness(1L);
-            saveDealScheduledAt(businessId, "거래 1", DealStatus.ESTIMATE_CONFIRMED, null);
-            saveDealScheduledAt(businessId, "거래 2", DealStatus.ESTIMATE_CONFIRMED, null);
-            saveDealScheduledAt(businessId, "작업 중", DealStatus.WORK_IN_PROGRESS, null);
+            saveDealScheduled(businessId, "거래 1", DealStatus.ESTIMATE_CONFIRMED, null);
+            saveDealScheduled(businessId, "거래 2", DealStatus.ESTIMATE_CONFIRMED, null);
+            saveDealScheduled(businessId, "작업 중", DealStatus.WORK_IN_PROGRESS, null);
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.totalCount").value(2));
@@ -492,11 +496,11 @@ class DealIntegrationTest {
         void returnsWorkInProgressDealsOfLoginMemberOnly() throws Exception {
             Long businessId = saveBusiness(1L);
             Long otherBusinessId = saveBusiness(2L);
-            LocalDateTime scheduledAt = LocalDateTime.of(2026, 12, 28, 10, 0);
-            saveDealScheduledAt(businessId, "내 작업 중", DealStatus.WORK_IN_PROGRESS, scheduledAt);
-            saveDealScheduledAt(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, scheduledAt);
-            saveDealScheduledAt(businessId, "작업 완료", DealStatus.WORK_COMPLETED, scheduledAt);
-            saveDealScheduledAt(otherBusinessId, "남의 작업 중", DealStatus.WORK_IN_PROGRESS, scheduledAt);
+            LocalDate scheduledDate = LocalDate.of(2026, 12, 28);
+            saveDealScheduled(businessId, "내 작업 중", DealStatus.WORK_IN_PROGRESS, scheduledDate);
+            saveDealScheduled(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, scheduledDate);
+            saveDealScheduled(businessId, "작업 완료", DealStatus.WORK_COMPLETED, scheduledDate);
+            saveDealScheduled(otherBusinessId, "남의 작업 중", DealStatus.WORK_IN_PROGRESS, scheduledDate);
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.items.length()").value(1))
@@ -508,11 +512,11 @@ class DealIntegrationTest {
         @DisplayName("작업 예정일이 빠른 순으로 정렬하고 일정 미정은 마지막에 두며 같은 값은 거래 ID가 큰 순서로 정렬한다")
         void sortsByWorkScheduleWithUnsetLastThenDealIdDescending() throws Exception {
             Long businessId = saveBusiness(1L);
-            Long later = saveDealScheduledAt(businessId, "늦음", DealStatus.WORK_IN_PROGRESS, LocalDateTime.of(2026, 12, 29, 15, 0));
-            Long unsetLow = saveDealScheduledAt(businessId, "미정 1", DealStatus.WORK_IN_PROGRESS, null);
-            Long earlier = saveDealScheduledAt(businessId, "빠름", DealStatus.WORK_IN_PROGRESS, LocalDateTime.of(2026, 12, 28, 10, 0));
-            Long unsetHigh = saveDealScheduledAt(businessId, "미정 2", DealStatus.WORK_IN_PROGRESS, null);
-            Long tieLow = saveDealScheduledAt(businessId, "동시 1", DealStatus.WORK_IN_PROGRESS, LocalDateTime.of(2026, 12, 29, 15, 0));
+            Long later = saveDealScheduled(businessId, "늦음", DealStatus.WORK_IN_PROGRESS, LocalDate.of(2026, 12, 29));
+            Long unsetLow = saveDealScheduled(businessId, "미정 1", DealStatus.WORK_IN_PROGRESS, null);
+            Long earlier = saveDealScheduled(businessId, "빠름", DealStatus.WORK_IN_PROGRESS, LocalDate.of(2026, 12, 28));
+            Long unsetHigh = saveDealScheduled(businessId, "미정 2", DealStatus.WORK_IN_PROGRESS, null);
+            Long tieLow = saveDealScheduled(businessId, "동시 1", DealStatus.WORK_IN_PROGRESS, LocalDate.of(2026, 12, 29));
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.items[0].dealId").value(earlier.toString()))
@@ -523,30 +527,30 @@ class DealIntegrationTest {
         }
 
         @Test
-        @DisplayName("거래명, 고객명, 한국 시간 작업 예정 일시를 반환하고 일정 미정이면 작업 예정 일시를 생략하며 요일은 보내지 않는다")
+        @DisplayName("거래명, 고객명, 작업 예정일을 반환하고 일정 미정이면 작업 예정일을 생략하며 요일은 보내지 않는다")
         void returnsCardFields() throws Exception {
             Long businessId = saveBusiness(1L);
-            Long scheduled = saveDealScheduledAt(businessId, "에어컨 청소", DealStatus.WORK_IN_PROGRESS,
-                    LocalDateTime.of(2026, 12, 28, 10, 0), "김고객");
-            Long unset = saveDealScheduledAt(businessId, "주방 수리", DealStatus.WORK_IN_PROGRESS, null, "김고객");
+            Long scheduled = saveDealScheduled(businessId, "에어컨 청소", DealStatus.WORK_IN_PROGRESS,
+                    LocalDate.of(2026, 12, 28), "김고객");
+            Long unset = saveDealScheduled(businessId, "주방 수리", DealStatus.WORK_IN_PROGRESS, null, "김고객");
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.items[0].dealId").value(scheduled.toString()))
                     .andExpect(jsonPath("$.items[0].name").value("에어컨 청소"))
                     .andExpect(jsonPath("$.items[0].customerName").value("김고객"))
-                    .andExpect(jsonPath("$.items[0].workScheduledAt").value("2026-12-28T10:00:00+09:00"))
+                    .andExpect(jsonPath("$.items[0].workScheduledDate").value("2026-12-28"))
                     .andExpect(jsonPath("$.items[0].workScheduledDayOfWeek").doesNotExist())
                     .andExpect(jsonPath("$.items[1].dealId").value(unset.toString()))
-                    .andExpect(jsonPath("$.items[1].workScheduledAt").doesNotExist());
+                    .andExpect(jsonPath("$.items[1].workScheduledDate").doesNotExist());
         }
 
         @Test
         @DisplayName("totalCount는 홈 요약의 작업 중 건수와 같다")
         void matchesSummaryCount() throws Exception {
             Long businessId = saveBusiness(1L);
-            saveDealScheduledAt(businessId, "거래 1", DealStatus.WORK_IN_PROGRESS, null);
-            saveDealScheduledAt(businessId, "거래 2", DealStatus.WORK_IN_PROGRESS, null);
-            saveDealScheduledAt(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, null);
+            saveDealScheduled(businessId, "거래 1", DealStatus.WORK_IN_PROGRESS, null);
+            saveDealScheduled(businessId, "거래 2", DealStatus.WORK_IN_PROGRESS, null);
+            saveDealScheduled(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, null);
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.totalCount").value(2));
@@ -597,8 +601,8 @@ class DealIntegrationTest {
         }
 
         @Test
-        @DisplayName("입금 예정일이 빠른 순, 예정일 미정 입금 대기, 작업 완료 순으로 정렬하고 같은 값은 거래 ID가 큰 순서로 정렬한다")
-        void sortsByDueDateThenUndecidedPaymentPendingThenWorkCompleted() throws Exception {
+        @DisplayName("입금 예정일이 있는 거래를 상태와 관계없이 예정일이 빠른 순으로, 예정일이 없는 거래를 그 뒤에 두고 같은 값은 거래 ID가 큰 순서로 정렬한다")
+        void sortsByDueDateRegardlessOfStatusThenUndated() throws Exception {
             Long businessId = saveBusiness(1L);
             LocalDate today = LocalDate.now(clock);
             Long late = saveUnpaidDeal(businessId, "늦음", DealStatus.PAYMENT_PENDING, today.plusDays(5), 100_000);
@@ -610,13 +614,13 @@ class DealIntegrationTest {
             Long workCompletedUndated = saveUnpaidDeal(businessId, "작업 완료 2", DealStatus.WORK_COMPLETED, null, 100_000);
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
-                    .andExpect(jsonPath("$.items[0].dealId").value(tie.toString()))
-                    .andExpect(jsonPath("$.items[1].dealId").value(early.toString()))
-                    .andExpect(jsonPath("$.items[2].dealId").value(late.toString()))
-                    .andExpect(jsonPath("$.items[3].dealId").value(undecidedHigh.toString()))
-                    .andExpect(jsonPath("$.items[4].dealId").value(undecidedLow.toString()))
-                    .andExpect(jsonPath("$.items[5].dealId").value(workCompletedUndated.toString()))
-                    .andExpect(jsonPath("$.items[6].dealId").value(workCompletedDated.toString()));
+                    .andExpect(jsonPath("$.items[0].dealId").value(workCompletedDated.toString()))
+                    .andExpect(jsonPath("$.items[1].dealId").value(tie.toString()))
+                    .andExpect(jsonPath("$.items[2].dealId").value(early.toString()))
+                    .andExpect(jsonPath("$.items[3].dealId").value(late.toString()))
+                    .andExpect(jsonPath("$.items[4].dealId").value(workCompletedUndated.toString()))
+                    .andExpect(jsonPath("$.items[5].dealId").value(undecidedHigh.toString()))
+                    .andExpect(jsonPath("$.items[6].dealId").value(undecidedLow.toString()));
         }
 
         @Test
@@ -639,22 +643,28 @@ class DealIntegrationTest {
         }
 
         @Test
-        @DisplayName("예정일이 없는 입금 대기 거래와 작업 완료 거래는 예정일 미정이며 예정일과 dDay를 생략한다")
-        void returnsUndecidedWithoutDueDateAndDDay() throws Exception {
+        @DisplayName("예정일이 없는 거래만 예정일 미정이며 예정일과 dDay를 생략하고 청구 전이어도 예정일이 있으면 미정이 아니다")
+        void returnsUndecidedOnlyWhenDueDateIsMissing() throws Exception {
             Long businessId = saveBusiness(1L);
             LocalDate today = LocalDate.now(clock);
-            saveUnpaidDeal(businessId, "예정일 없는 입금 대기", DealStatus.PAYMENT_PENDING, null, 100_000);
             saveUnpaidDeal(businessId, "예정일 있는 작업 완료", DealStatus.WORK_COMPLETED, today.plusDays(3), 100_000);
+            saveUnpaidDeal(businessId, "예정일 없는 작업 완료", DealStatus.WORK_COMPLETED, null, 100_000);
+            saveUnpaidDeal(businessId, "예정일 없는 입금 대기", DealStatus.PAYMENT_PENDING, null, 100_000);
 
             mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
-                    .andExpect(jsonPath("$.items[0].name").value("예정일 없는 입금 대기"))
-                    .andExpect(jsonPath("$.items[0].paymentDueDateUndecided").value(true))
-                    .andExpect(jsonPath("$.items[0].paymentDueDate").doesNotExist())
-                    .andExpect(jsonPath("$.items[0].dDay").doesNotExist())
-                    .andExpect(jsonPath("$.items[1].name").value("예정일 있는 작업 완료"))
+                    .andExpect(jsonPath("$.items[0].name").value("예정일 있는 작업 완료"))
+                    .andExpect(jsonPath("$.items[0].status").value("WORK_COMPLETED"))
+                    .andExpect(jsonPath("$.items[0].paymentDueDateUndecided").value(false))
+                    .andExpect(jsonPath("$.items[0].paymentDueDate").value(today.plusDays(3).toString()))
+                    .andExpect(jsonPath("$.items[0].dDay").value(3))
+                    .andExpect(jsonPath("$.items[1].name").value("예정일 없는 입금 대기"))
                     .andExpect(jsonPath("$.items[1].paymentDueDateUndecided").value(true))
                     .andExpect(jsonPath("$.items[1].paymentDueDate").doesNotExist())
-                    .andExpect(jsonPath("$.items[1].dDay").doesNotExist());
+                    .andExpect(jsonPath("$.items[1].dDay").doesNotExist())
+                    .andExpect(jsonPath("$.items[2].name").value("예정일 없는 작업 완료"))
+                    .andExpect(jsonPath("$.items[2].paymentDueDateUndecided").value(true))
+                    .andExpect(jsonPath("$.items[2].paymentDueDate").doesNotExist())
+                    .andExpect(jsonPath("$.items[2].dDay").doesNotExist());
         }
 
         @Test
@@ -713,12 +723,360 @@ class DealIntegrationTest {
         }
     }
 
+    @Nested
+    @DisplayName("작업 확정 (POST /api/v1/deals/{dealId}/work/confirm)")
+    class ConfirmWork {
+
+        private static final String PATH = "/api/v1/deals/{dealId}/work/confirm";
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(post(PATH, 1L))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+
+        @Test
+        @DisplayName("견적 확정 거래를 작업 중으로 바꾸고 작업 확정 일시를 반환한다")
+        void confirmsWorkAndReturnsConfirmedAt() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "보일러 점검", DealStatus.ESTIMATE_CONFIRMED, null, 300_000);
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.status").value("WORK_IN_PROGRESS"))
+                    .andExpect(jsonPath("$.workConfirmedAt").value(endsWith("+09:00")))
+                    .andExpect(jsonPath("$.receivedAmount").doesNotExist())
+                    .andExpect(jsonPath("$.remainingAmount").doesNotExist());
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+            assertThat(deal.getConfirmedAt()).isNotNull();
+        }
+
+        @Test
+        @DisplayName("견적 확정 상태가 아닌 거래는 409 INVALID_DEAL_STATUS를 반환하고 상태를 바꾸지 않는다")
+        void rejectsDealNotEstimateConfirmed() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "이미 작업 중", DealStatus.WORK_IN_PROGRESS, null, 300_000);
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus())
+                    .isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        }
+
+        @Test
+        @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환한다")
+        void returnsNotFoundForMissingOrOthersDeal() throws Exception {
+            Long othersDealId = saveUnpaidDeal(saveBusiness(2L), "남의 거래", DealStatus.ESTIMATE_CONFIRMED, null, 300_000);
+
+            mockMvc.perform(post(PATH, othersDealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+            mockMvc.perform(post(PATH, 999_999L).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+
+            assertThat(dealRepository.findById(othersDealId).orElseThrow().getStatus())
+                    .isEqualTo(DealStatus.ESTIMATE_CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환하고 dealId 오류를 알려준다")
+        void rejectsNonNumericDealId() throws Exception {
+            mockMvc.perform(post(PATH, "abc").header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
+        }
+
+        @Test
+        @DisplayName("전액을 먼저 받은 거래도 작업 중으로 바꾸고 입금 완료로 바꾸지 않는다")
+        void keepsWorkInProgressEvenIfFullyPaidBeforeConfirm() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "선입금 거래", DealStatus.ESTIMATE_CONFIRMED, null, 300_000);
+            paymentRepository.save(Payment.create(dealId, new Money(300_000), LocalDate.now(clock), PaymentMethod.CASH));
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("WORK_IN_PROGRESS"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        }
+    }
+
+    @Nested
+    @DisplayName("작업 완료 (POST /api/v1/deals/{dealId}/work/complete)")
+    class CompleteWork {
+
+        private static final String PATH = "/api/v1/deals/{dealId}/work/complete";
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(post(PATH, 1L))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+
+        @Test
+        @DisplayName("받을 돈이 남은 작업 중 거래는 본문 없이 작업 완료로 바꾸고 받은 돈과 받을 돈을 반환한다")
+        void completesWorkWhenMoneyRemains() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "보일러 점검", DealStatus.WORK_IN_PROGRESS, null, 300_000);
+            paymentRepository.save(Payment.create(dealId, new Money(100_000), LocalDate.now(clock), PaymentMethod.CASH));
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.status").value("WORK_COMPLETED"))
+                    .andExpect(jsonPath("$.workConfirmedAt").value(endsWith("+09:00")))
+                    .andExpect(jsonPath("$.workCompletedAt").value(endsWith("+09:00")))
+                    .andExpect(jsonPath("$.receivedAmount").value(100_000))
+                    .andExpect(jsonPath("$.remainingAmount").value(200_000))
+                    .andExpect(jsonPath("$.invoiceAction").doesNotExist());
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+            assertThat(deal.getCompletedAt()).isNotNull();
+            assertThat(deal.getInvoiceAction()).isNull();
+        }
+
+        @Test
+        @DisplayName("작업 완료 전에 전액을 받은 거래는 작업 완료하면 바로 입금 완료가 된다")
+        void completesPaymentWhenFullyPaid() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "선입금 거래", DealStatus.WORK_IN_PROGRESS, null, 300_000);
+            paymentRepository.save(Payment.create(dealId, new Money(100_000), LocalDate.now(clock), PaymentMethod.CASH));
+            paymentRepository.save(Payment.create(dealId, new Money(200_000), LocalDate.now(clock), PaymentMethod.BANK_TRANSFER));
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PAYMENT_COMPLETED"))
+                    .andExpect(jsonPath("$.workCompletedAt").value(endsWith("+09:00")))
+                    .andExpect(jsonPath("$.receivedAmount").value(300_000))
+                    .andExpect(jsonPath("$.remainingAmount").value(0));
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
+            assertThat(deal.getCompletedAt()).isNotNull();
+        }
+
+        @Test
+        @DisplayName("작업 일정이 없는 거래도 작업 완료할 수 있다")
+        void completesWorkWithoutSchedule() throws Exception {
+            Long dealId = saveDealScheduled(saveBusiness(1L), "일정 없는 거래", DealStatus.WORK_IN_PROGRESS, null);
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("WORK_COMPLETED"));
+        }
+
+        @Test
+        @DisplayName("수정으로 취소된 견적서는 받을 돈 계산에 쓰지 않는다")
+        void ignoresCanceledEstimate() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "수정한 거래", DealStatus.WORK_IN_PROGRESS, null, 300_000);
+            estimateRepository.save(EstimateFixture.canceledEstimate(dealId, "김고객", 999_000));
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.remainingAmount").value(300_000));
+        }
+
+        @Test
+        @DisplayName("작업 중이 아닌 거래는 409 INVALID_DEAL_STATUS를 반환하고 상태를 바꾸지 않는다")
+        void rejectsDealNotInProgress() throws Exception {
+            Long businessId = saveBusiness(1L);
+            Long confirmedId = saveUnpaidDeal(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, null, 300_000);
+            Long completedId = saveUnpaidDeal(businessId, "이미 완료", DealStatus.WORK_COMPLETED, null, 300_000);
+
+            for (Long dealId : new Long[] {confirmedId, completedId}) {
+                mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                        .andExpect(status().isConflict())
+                        .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
+            }
+
+            assertThat(dealRepository.findById(confirmedId).orElseThrow().getStatus()).isEqualTo(DealStatus.ESTIMATE_CONFIRMED);
+            assertThat(dealRepository.findById(completedId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+        }
+
+        @Test
+        @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환한다")
+        void returnsNotFoundForMissingOrOthersDeal() throws Exception {
+            Long othersDealId = saveUnpaidDeal(saveBusiness(2L), "남의 거래", DealStatus.WORK_IN_PROGRESS, null, 300_000);
+
+            mockMvc.perform(post(PATH, othersDealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+            mockMvc.perform(post(PATH, 999_999L).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound());
+
+            assertThat(dealRepository.findById(othersDealId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        }
+
+        @Test
+        @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환한다")
+        void rejectsNonNumericDealId() throws Exception {
+            mockMvc.perform(post(PATH, "abc").header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
+        }
+    }
+
+    @Nested
+    @DisplayName("작업 일정 변경 (PATCH /api/v1/deals/{dealId}/work-schedule)")
+    class ChangeWorkSchedule {
+
+        private static final String PATH = "/api/v1/deals/{dealId}/work-schedule";
+        private static final String BODY = "{\"workScheduledDate\": \"2026-12-28\"}";
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(patch(PATH, 1L).contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+
+        @Test
+        @DisplayName("일정이 없는 견적 확정 거래에 작업 예정일을 저장하고 날짜로 반환한다")
+        void setsScheduleDate() throws Exception {
+            Long dealId = saveDealScheduled(saveBusiness(1L), "일정 없는 거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(BODY))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.workScheduledDate").value("2026-12-28"))
+                    .andExpect(jsonPath("$.estimateId").doesNotExist());
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getScheduledDate())
+                    .isEqualTo(LocalDate.of(2026, 12, 28));
+        }
+
+        @Test
+        @DisplayName("일정이 없는 작업 중 거래도 일정을 정하고 거래 상태는 유지한다")
+        void setsScheduleOfWorkInProgressDeal() throws Exception {
+            Long dealId = saveDealScheduled(saveBusiness(1L), "작업 중 거래", DealStatus.WORK_IN_PROGRESS, null);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isOk());
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getScheduledDate()).isEqualTo(LocalDate.of(2026, 12, 28));
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        }
+
+        @Test
+        @DisplayName("이미 일정이 있는 거래는 409 WORK_SCHEDULE_ALREADY_SET을 반환하고 기존 일정을 유지한다")
+        void rejectsDealWithSchedule() throws Exception {
+            LocalDate before = LocalDate.of(2026, 12, 20);
+            Long dealId = saveDealScheduled(saveBusiness(1L), "일정 있는 거래", DealStatus.ESTIMATE_CONFIRMED, before);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("WORK_SCHEDULE_ALREADY_SET"))
+                    .andExpect(jsonPath("$.error.message").value("이미 작업 일정이 있어요. 한 번 정한 일정은 바꿀 수 없어요."));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getScheduledDate()).isEqualTo(before);
+        }
+
+        @Test
+        @DisplayName("견적서는 고객에게 제시한 당시 내용 그대로 두고 바꾸지 않는다")
+        void doesNotChangeEstimate() throws Exception {
+            Long dealId = saveDealScheduled(saveBusiness(1L), "거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isOk());
+
+            assertThat(estimateRepository.findAll())
+                    .filteredOn(estimate -> estimate.getDealId().equals(dealId))
+                    .singleElement()
+                    .satisfies(estimate -> assertThat(estimate.getScheduledDate()).isNull());
+        }
+
+        @Test
+        @DisplayName("작업 예정일이 없거나 null이면 400 VALIDATION_FAILED와 REQUIRED 오류를 반환한다")
+        void rejectsMissingWorkScheduledDate() throws Exception {
+            Long dealId = saveDealScheduled(saveBusiness(1L), "거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            for (String body : new String[] {"{}", "{\"workScheduledDate\": null}"}) {
+                mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                                .contentType(MediaType.APPLICATION_JSON).content(body))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                        .andExpect(jsonPath("$.error.details[0].field").value("workScheduledDate"))
+                        .andExpect(jsonPath("$.error.details[0].code").value("REQUIRED"));
+            }
+        }
+
+        @Test
+        @DisplayName("시각이 붙은 값은 날짜 형식이 아니므로 400 VALIDATION_FAILED를 반환하고 일정을 저장하지 않는다")
+        void rejectsDateTimeValue() throws Exception {
+            Long dealId = saveDealScheduled(saveBusiness(1L), "거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"workScheduledDate\": \"2026-12-28T14:00:00+09:00\"}"))
+                    .andExpect(status().isBadRequest());
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getScheduledDate()).isNull();
+        }
+
+        @Test
+        @DisplayName("견적 확정이나 작업 중이 아닌 거래는 409 INVALID_DEAL_STATUS를 반환하고 일정을 바꾸지 않는다")
+        void rejectsOtherStatuses() throws Exception {
+            LocalDate before = LocalDate.of(2026, 12, 20);
+            Long dealId = saveDealScheduled(saveBusiness(1L), "작업 완료 거래", DealStatus.WORK_COMPLETED, before);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getScheduledDate()).isEqualTo(before);
+        }
+
+        @Test
+        @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환한다")
+        void returnsNotFoundForMissingOrOthersDeal() throws Exception {
+            Long othersDealId = saveDealScheduled(saveBusiness(2L), "남의 거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            mockMvc.perform(patch(PATH, othersDealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+            mockMvc.perform(patch(PATH, 999_999L).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isNotFound());
+
+            assertThat(dealRepository.findById(othersDealId).orElseThrow().getScheduledDate()).isNull();
+        }
+
+        @Test
+        @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환한다")
+        void rejectsNonNumericDealId() throws Exception {
+            mockMvc.perform(patch(PATH, "abc").header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
+        }
+    }
+
     private Long saveBusiness(Long memberId) {
         return businessRepository.save(Business.create(memberId)).getBusinessId();
     }
 
-    private void saveDeal(Long businessId, DealStatus status, LocalDateTime scheduledAt, LocalDate paymentDueDate) {
-        dealRepository.save(DealFixture.deal(businessId, status, scheduledAt, paymentDueDate));
+    private void saveDeal(Long businessId, DealStatus status, LocalDate scheduledDate, LocalDate paymentDueDate) {
+        dealRepository.save(DealFixture.deal(businessId, status, scheduledDate, paymentDueDate));
     }
 
     private Long saveDealSentAt(Long businessId, String name, DealStatus status, LocalDateTime sentAt) {
@@ -773,18 +1131,18 @@ class DealIntegrationTest {
         return deal.getDealId();
     }
 
-    private Long saveDealScheduledAt(Long businessId, String name, DealStatus status, LocalDateTime scheduledAt) {
-        return saveDealScheduledAt(businessId, name, status, scheduledAt, "고객");
+    private Long saveDealScheduled(Long businessId, String name, DealStatus status, LocalDate scheduledDate) {
+        return saveDealScheduled(businessId, name, status, scheduledDate, "고객");
     }
 
-    private Long saveDealScheduledAt(
+    private Long saveDealScheduled(
             Long businessId,
             String name,
             DealStatus status,
-            LocalDateTime scheduledAt,
+            LocalDate scheduledDate,
             String customerName
     ) {
-        Deal deal = dealRepository.save(DealFixture.deal(businessId, name, status, scheduledAt, null));
+        Deal deal = dealRepository.save(DealFixture.deal(businessId, name, status, scheduledDate, null));
         estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), customerName, 100_000));
         return deal.getDealId();
     }

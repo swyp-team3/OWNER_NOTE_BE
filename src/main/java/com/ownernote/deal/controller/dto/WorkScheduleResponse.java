@@ -1,10 +1,17 @@
 package com.ownernote.deal.controller.dto;
 
-import java.time.OffsetDateTime;
+import com.ownernote.deal.domain.Deal;
+
+import java.time.LocalDate;
 
 public record WorkScheduleResponse(
         String dealId,
-        String estimateId,
-        OffsetDateTime workScheduledAt
+        LocalDate workScheduledDate
 ) {
+
+    public static WorkScheduleResponse from(Deal deal) {
+        return new WorkScheduleResponse(
+                deal.getDealId().toString(),
+                deal.getScheduledDate());
+    }
 }

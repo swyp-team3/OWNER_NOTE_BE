@@ -1,15 +1,16 @@
 package com.ownernote;
 
-import com.ownernote.deal.controller.dto.CompleteWorkRequest;
 import com.ownernote.deal.controller.dto.CompleteWorkResponse;
+import com.ownernote.deal.controller.dto.ConfirmWorkResponse;
 import com.ownernote.deal.controller.dto.DealDetailResponse;
 import com.ownernote.deal.controller.dto.DealListItem;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
+import com.ownernote.deal.controller.dto.ChangeWorkScheduleRequest;
 import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
+import com.ownernote.deal.controller.dto.WorkScheduleResponse;
 import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
-import com.ownernote.deal.controller.dto.WorkCompletionInvoiceChoice;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.estimate.controller.dto.CreateDealRequest;
 import com.ownernote.estimate.controller.dto.EstimateParseResult;
@@ -58,7 +59,7 @@ class ApiContractTests {
         JsonNode json = serialize(mapper.treeToValue(response, EstimateParseResult.class));
 
         assertThat(json).isEqualTo(response);
-        assertThat(json.at("/workSchedule/time").isNull()).isTrue();
+        assertThat(json.at("/workScheduledDate").isNull()).isTrue();
     }
 
     @Test
@@ -86,37 +87,32 @@ class ApiContractTests {
     }
 
     @Test
-    @DisplayName("청구서 없이 넘어가면 한 요청에서 작업 완료와 청구 건너뛰기를 반환한다")
-    void completeWorkAndSkipInvoice() throws IOException {
-        CompleteWorkResponse response = completeWorkExample("skip", WorkCompletionInvoiceChoice.SKIP_INVOICE);
+    @DisplayName("받을 돈이 남은 거래는 작업 완료만 하고 청구 처리는 하지 않은 작업 완료 상태를 반환한다")
+    void completeWorkBeforeInvoice() throws IOException {
+        CompleteWorkResponse response = completeWorkExample("workCompleted");
 
-        assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
-        assertThat(response.invoiceAction()).isEqualTo(InvoiceAction.SKIPPED);
+        assertThat(response.status()).isEqualTo(DealStatus.WORK_COMPLETED);
         assertThat(response.remainingAmount()).isPositive();
     }
 
     @Test
-    @DisplayName("청구서 작성을 선택하면 청구 처리 없이 작업 완료 상태를 반환한다")
-    void completeWorkBeforeWritingInvoice() throws IOException {
-        CompleteWorkResponse response = completeWorkExample("prepare", WorkCompletionInvoiceChoice.PREPARE_INVOICE);
-
-        assertThat(response.status()).isEqualTo(DealStatus.WORK_COMPLETED);
-        assertThat(serialize(response).has("invoiceAction")).isFalse();
-    }
-
-    @Test
-    @DisplayName("작업 완료 전에 전액을 받은 거래는 청구 방법 없이 작업 완료하면 바로 입금 완료가 된다")
-    void completeWorkWithoutInvoiceChoiceWhenFullyPaid() throws IOException {
-        JsonNode schema = specification().path("components").path("schemas").path("CompleteWorkRequest");
-        assertThat(schema.has("required")).isFalse();
-        assertThat(specification().path("paths").path(COMPLETE_WORK_PATH).path("post").path("requestBody").path("required").asBoolean())
-                .isFalse();
-
-        CompleteWorkResponse response = completeWorkExample("fullyPaid", null);
+    @DisplayName("작업 완료 전에 전액을 받은 거래는 작업 완료하면 바로 입금 완료가 된다")
+    void completeWorkWhenFullyPaid() throws IOException {
+        CompleteWorkResponse response = completeWorkExample("fullyPaid");
 
         assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
         assertThat(response.remainingAmount()).isZero();
-        assertThat(serialize(response).has("invoiceAction")).isFalse();
+    }
+
+    @Test
+    @DisplayName("작업 완료는 요청 본문을 받지 않고 응답에 청구 처리 결과를 싣지 않는다")
+    void completeWorkHasNoRequestBodyAndNoInvoiceAction() throws IOException {
+        JsonNode operation = specification().path("paths").path(COMPLETE_WORK_PATH).path("post");
+
+        assertThat(operation.has("requestBody")).isFalse();
+        assertThat(specification().path("components").path("schemas").has("CompleteWorkRequest")).isFalse();
+        assertThat(specification().path("components").path("schemas").path("CompleteWorkResponse")
+                .path("properties").has("invoiceAction")).isFalse();
     }
 
     @Test
@@ -157,11 +153,39 @@ class ApiContractTests {
 
         assertThat(list.totalCount()).isEqualTo(list.items().size());
         assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("313", "311", "310");
-        assertThat(list.items().getFirst().workScheduledAt().toInstant())
-                .isEqualTo(OffsetDateTime.parse("2026-12-28T09:00:00+09:00").toInstant());
+        assertThat(list.items().getFirst().workScheduledDate()).isEqualTo(LocalDate.of(2026, 12, 28));
         assertThat(list.items()).extracting(deal -> deal.workScheduledDayOfWeek())
                 .containsExactly(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, null);
-        assertThat(list.items().getLast().workScheduledAt()).isNull();
+        assertThat(list.items().getLast().workScheduledDate()).isNull();
+    }
+
+    @Test
+    @DisplayName("작업 확정 응답은 거래 ID, 작업 중 상태, 작업 확정 일시만 보내고 금액은 보내지 않는다")
+    void confirmWorkReturnsOnlyConfirmedWork() throws IOException {
+        JsonNode json = example(DEAL_DETAIL_PATH + "/work/confirm", "post", "responses/200", "example");
+        ConfirmWorkResponse response = mapper.treeToValue(json, ConfirmWorkResponse.class);
+
+        assertThat(response.dealId()).isEqualTo("301");
+        assertThat(response.status()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        assertThat(response.workConfirmedAt().toInstant())
+                .isEqualTo(OffsetDateTime.parse("2026-12-27T18:10:00+09:00").toInstant());
+        assertThat(json.has("receivedAmount")).isFalse();
+        assertThat(json.has("remainingAmount")).isFalse();
+    }
+
+    @Test
+    @DisplayName("작업 일정 변경은 작업 예정일만 주고받으며 응답에 견적서 ID를 보내지 않는다")
+    void changeWorkScheduleDoesNotTouchEstimate() throws IOException {
+        JsonNode request = example(DEAL_DETAIL_PATH + "/work-schedule", "patch", "requestBody", "example");
+        JsonNode response = example(DEAL_DETAIL_PATH + "/work-schedule", "patch", "responses/200", "example");
+
+        ChangeWorkScheduleRequest parsedRequest = mapper.treeToValue(request, ChangeWorkScheduleRequest.class);
+        WorkScheduleResponse parsedResponse = mapper.treeToValue(response, WorkScheduleResponse.class);
+
+        assertThat(parsedRequest.workScheduledDate()).isEqualTo(LocalDate.of(2026, 12, 28));
+        assertThat(parsedResponse.dealId()).isEqualTo("301");
+        assertThat(parsedResponse.workScheduledDate()).isEqualTo(parsedRequest.workScheduledDate());
+        assertThat(response.has("estimateId")).isFalse();
     }
 
     @Test
@@ -171,22 +195,23 @@ class ApiContractTests {
         WorkInProgressDealListResponse list = mapper.treeToValue(json, WorkInProgressDealListResponse.class);
 
         assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("301", "302", "308");
-        assertThat(list.items().getFirst().workScheduledAt().toInstant())
-                .isEqualTo(OffsetDateTime.parse("2026-12-28T10:00:00+09:00").toInstant());
-        assertThat(list.items().getLast().workScheduledAt()).isNull();
+        assertThat(list.items().getFirst().workScheduledDate()).isEqualTo(LocalDate.of(2026, 12, 28));
+        assertThat(list.items().getLast().workScheduledDate()).isNull();
     }
 
     @Test
-    @DisplayName("작업 완료 목록은 입금 예정일의 D-day를 보내고 예정일 미정이면 날짜와 D-day를 생략한다")
+    @DisplayName("작업 완료 목록은 입금 예정일의 D-day를 보내고 예정일이 없을 때만 미정으로 날짜와 D-day를 생략한다")
     void listWorkCompletedUnpaidDealsWithDDay() throws IOException {
         JsonNode json = example(DEALS_PATH + "/work-completed-unpaid", "get", "responses/200", "example");
         WorkCompletedUnpaidDealListResponse list = mapper.treeToValue(json, WorkCompletedUnpaidDealListResponse.class);
 
         assertThat(serialize(list)).isEqualTo(json);
-        assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("316", "315", "314", "319");
+        assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("316", "319", "315", "320", "314");
         assertThat(list.items()).extracting(deal -> deal.paymentDueDateUndecided())
-                .containsExactly(false, false, true, true);
-        assertThat(list.items()).extracting(deal -> deal.dDay()).containsExactly(0, 3, null, null);
+                .containsExactly(false, false, false, true, true);
+        assertThat(list.items()).extracting(deal -> deal.dDay()).containsExactly(0, 2, 3, null, null);
+        assertThat(list.items().get(1).status()).isEqualTo(DealStatus.WORK_COMPLETED);
+        assertThat(list.items().get(1).paymentDueDate()).isNotNull();
         assertThat(list.items().get(3).status()).isEqualTo(DealStatus.WORK_COMPLETED);
         assertThat(list.items().get(3).paymentDueDate()).isNull();
     }
@@ -288,10 +313,7 @@ class ApiContractTests {
         assertThat(issued.invoice().payments().getFirst().amount()).isEqualTo(160_000L);
     }
 
-    private CompleteWorkResponse completeWorkExample(String name, WorkCompletionInvoiceChoice choice) throws IOException {
-        JsonNode request = example(COMPLETE_WORK_PATH, "post", "requestBody", name);
-        assertThat(serialize(new CompleteWorkRequest(choice))).isEqualTo(request);
-
+    private CompleteWorkResponse completeWorkExample(String name) throws IOException {
         JsonNode json = example(COMPLETE_WORK_PATH, "post", "responses/200", name);
         CompleteWorkResponse response = mapper.treeToValue(json, CompleteWorkResponse.class);
         assertThat(response.workCompletedAt()).isNotNull();
