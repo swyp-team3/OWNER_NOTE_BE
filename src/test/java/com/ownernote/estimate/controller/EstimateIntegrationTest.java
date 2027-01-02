@@ -1,5 +1,10 @@
 package com.ownernote.estimate.controller;
 
+import com.ownernote.auth.service.SessionTokenService;
+import com.ownernote.member.domain.Member;
+import com.ownernote.member.domain.OAuthProvider;
+import com.ownernote.member.repository.MemberRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @AutoConfigureMockMvc
 @SpringBootTest
+@Transactional
 class EstimateIntegrationTest {
 
     @Autowired
@@ -31,6 +38,20 @@ class EstimateIntegrationTest {
 
     @Autowired
     private JsonMapper jsonMapper;
+
+    @Autowired
+    private MemberRepository members;
+
+    @Autowired
+    private SessionTokenService sessions;
+
+    private String authorization;
+
+    @BeforeEach
+    void issueAccessToken() {
+        Member member = members.save(Member.create(OAuthProvider.KAKAO, "estimate-preview", null, null));
+        authorization = "Bearer " + sessions.issue(member.getMemberId()).accessToken();
+    }
 
     @Test
     @DisplayName("Swagger의 요청 예시를 보내면 Swagger의 성공 예시와 같은 응답을 준다")
@@ -142,7 +163,7 @@ class EstimateIntegrationTest {
 
     private ResultActions preview(String body) throws Exception {
         return mockMvc.perform(post("/api/v1/estimates/preview")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer mock-1")
+                .header(HttpHeaders.AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }

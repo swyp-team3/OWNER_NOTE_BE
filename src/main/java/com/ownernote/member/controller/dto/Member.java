@@ -9,4 +9,8 @@ public record Member(
         String displayName,
         String email
 ) {
+    public static Member from(com.ownernote.member.domain.Member member) {
+        return new Member(member.getMemberId().toString(), SocialProvider.valueOf(member.getOauthProvider().name()),
+                member.getName(), member.getEmail());
+    }
 }

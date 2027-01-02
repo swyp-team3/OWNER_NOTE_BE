@@ -3,6 +3,8 @@ package com.ownernote.deal.repository;
 import com.ownernote.deal.domain.Deal;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.estimate.domain.EstimateStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -22,6 +24,12 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
               and b.memberId = :memberId
             """)
     Optional<Deal> findByDealIdAndMemberId(@Param("dealId") Long dealId, @Param("memberId") Long memberId);
+
+    @Query("""
+            select d from Deal d join Business b on b.businessId = d.businessId
+            where b.memberId = :memberId
+            """)
+    Page<Deal> findAllByMemberId(@Param("memberId") Long memberId, Pageable pageable);
 
     @Query("""
             select d.status as status, count(d) as dealCount

@@ -47,10 +47,12 @@ class RequestIdFilterTests {
 
         assertThatThrownBy(() -> filter.doFilter(request, response, (req, res) -> {
             assertThat(MDC.get("requestId")).isNotBlank();
+            MDC.put("memberId", "1001");
             throw failure;
         })).isSameAs(failure);
 
         assertThat(MDC.get("requestId")).isNull();
+        assertThat(MDC.get("memberId")).isNull();
     }
 
     private String performRequest(MockHttpServletRequest request) throws Exception {

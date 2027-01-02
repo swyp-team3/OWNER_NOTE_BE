@@ -1031,7 +1031,7 @@
         ],
         "operationId": "loginWithApple",
         "summary": "Apple 최초 가입·재로그인",
-        "description": "Apple 인증을 마치면 `challengeId`, `identityToken`, `authorizationCode`를 보냅니다. 서버는 토큰과 코드를 검증하고 `nonce`가 같은지 확인합니다.\n\n이름은 받았을 때만 보냅니다. 이름이나 이메일 없이도 가입할 수 있고, 재로그인 때 빠진 값으로 프로필을 덮어쓰지 않습니다. Android에서는 Apple 로그인 버튼을 숨깁니다.\n\n재로그인도 새 `challengeId`와 새 인가 코드로 진행합니다.",
+        "description": "Apple 인증을 마치면 `challengeId`, `identityToken`, `authorizationCode`를 보냅니다. 서버는 앱이 보낸 ID 토큰과 Apple 코드 교환으로 받은 ID 토큰의 `nonce`가 모두 로그인 시작 때 발급한 값과 일치하는지 확인합니다.\n\n이름은 받았을 때만 보냅니다. 이름이나 이메일 없이도 가입할 수 있고, 재로그인 때 빠진 값으로 프로필을 덮어쓰지 않습니다. Android에서는 Apple 로그인 버튼을 숨깁니다.\n\n재로그인도 새 `challengeId`와 새 인가 코드로 진행합니다.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -1284,7 +1284,7 @@
         ],
         "operationId": "refreshOwnerNoteSession",
         "summary": "서비스 토큰 갱신",
-        "description": "OwnerNote 갱신 토큰을 보내면 새 액세스 토큰과 갱신 토큰이 옵니다. 기존 갱신 토큰은 한 번 쓰면 폐기됩니다. 사용한 토큰이 다시 오면 해당 세션을 종료합니다.\n\n앱은 갱신을 한 번에 하나만 요청합니다. 응답을 받지 못했다면 같은 토큰을 다시 보내지 않고 로그인부터 진행합니다.\n\n액세스 토큰 15분, 갱신 세션 최대 30일은 제안값입니다.",
+        "description": "OwnerNote 갱신 토큰을 보내면 새 액세스 토큰과 갱신 토큰이 옵니다. 기존 갱신 토큰은 한 번 쓰면 폐기됩니다. 사용한 토큰이 다시 오면 해당 세션을 종료합니다.\n\n앱은 갱신을 한 번에 하나만 요청합니다. `429`를 받으면 서버가 토큰을 사용하기 전에 요청을 거절한 것이므로 `Retry-After` 이후 같은 토큰으로 다시 시도할 수 있습니다. 응답을 받지 못했다면 같은 토큰을 다시 보내지 않고 로그인부터 진행합니다.\n\n액세스 토큰 15분, 갱신 세션 최대 30일은 제안값입니다.",
         "security": [],
         "requestBody": {
           "required": true,
@@ -1453,9 +1453,6 @@
           },
           "415": {
             "$ref": "#/components/responses/Auth415UnsupportedMediaType"
-          },
-          "429": {
-            "$ref": "#/components/responses/Auth429RateLimited"
           },
           "500": {
             "$ref": "#/components/responses/Auth500InternalError"
