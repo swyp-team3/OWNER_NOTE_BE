@@ -2,8 +2,8 @@ package com.ownernote.auth.controller;
 
 import com.ownernote.auth.controller.dto.RefreshTokenRequest;
 import com.ownernote.auth.controller.dto.SessionTokens;
+import com.ownernote.auth.service.AuthCommandService;
 import com.ownernote.auth.service.RefreshRateLimiter;
-import com.ownernote.auth.service.SessionTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class SessionController {
 
-    private final SessionTokenService sessions;
+    private final AuthCommandService commands;
     private final AuthRequestReader requests;
     private final RefreshRateLimiter refreshRateLimiter;
 
@@ -25,13 +25,13 @@ public class SessionController {
     public ResponseEntity<SessionTokens> refresh(HttpServletRequest request) {
         refreshRateLimiter.check(request.getRemoteAddr());
         RefreshTokenRequest body = refreshToken(request);
-        return ResponseEntity.ok().body(sessions.refresh(body.refreshToken()));
+        return ResponseEntity.ok().body(commands.refresh(body.refreshToken()));
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
         RefreshTokenRequest body = refreshToken(request);
-        sessions.logout(body.refreshToken());
+        commands.logout(body.refreshToken());
         return ResponseEntity.noContent().build();
     }
 

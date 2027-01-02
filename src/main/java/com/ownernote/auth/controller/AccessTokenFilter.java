@@ -2,7 +2,7 @@ package com.ownernote.auth.controller;
 
 import com.ownernote.auth.service.AuthError;
 import com.ownernote.auth.service.AuthException;
-import com.ownernote.auth.service.SessionTokenService;
+import com.ownernote.auth.service.AuthQueryService;
 import com.ownernote.common.controller.GlobalExceptionHandler;
 import com.ownernote.common.controller.dto.ErrorResponse;
 import com.ownernote.deal.service.DealAccessService;
@@ -59,7 +59,7 @@ public class AccessTokenFilter extends OncePerRequestFilter {
             PATHS.parse("/api/v1/shared/{shareToken}/accept")
     );
 
-    private final SessionTokenService tokens;
+    private final AuthQueryService queries;
     private final DealAccessService deals;
     private final GlobalExceptionHandler errors;
     private final JsonMapper mapper;
@@ -70,7 +70,7 @@ public class AccessTokenFilter extends OncePerRequestFilter {
         PathContainer path = RequestPath.parse(request.getRequestURI(), request.getContextPath()).pathWithinApplication();
         if (API.matches(path) && !isPublic(request.getMethod(), path)) {
             try {
-                Long memberId = tokens.authenticate(readToken(request));
+                Long memberId = queries.authenticate(readToken(request));
                 request.setAttribute(MEMBER_ID, memberId);
                 MDC.put(MEMBER_ID, memberId.toString());
                 checkDealAccess(path, memberId);

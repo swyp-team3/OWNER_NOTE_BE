@@ -1,5 +1,6 @@
 package com.ownernote.auth.controller;
 
+import com.ownernote.auth.service.AuthQueryService;
 import com.ownernote.auth.service.SessionTokenService;
 import com.ownernote.member.domain.Member;
 import com.ownernote.member.domain.OAuthProvider;
@@ -52,6 +53,8 @@ class RefreshRateLimitTests {
     private MemberRepository members;
     @Autowired
     private SessionTokenService sessions;
+    @Autowired
+    private AuthQueryService queries;
 
     @Test
     @DisplayName("갱신 한도를 넘으면 토큰을 소비하기 전에 429와 Retry-After를 반환한다")
@@ -72,7 +75,7 @@ class RefreshRateLimitTests {
                 .andExpect(result -> assertThat(mapper.readTree(result.getResponse().getContentAsByteArray())
                         .at("/error/requestId").asString()).isEqualTo(result.getResponse().getHeader("X-Request-ID")));
 
-        assertThat(sessions.authenticate(tokens.accessToken())).isEqualTo(member.getMemberId());
+        assertThat(queries.authenticate(tokens.accessToken())).isEqualTo(member.getMemberId());
         mvc.perform(request(REFRESH, OTHER_CLIENT, tokens.refreshToken())).andExpect(status().isOk());
         mvc.perform(request(LOGOUT, CLIENT, logoutTokens.refreshToken()))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));

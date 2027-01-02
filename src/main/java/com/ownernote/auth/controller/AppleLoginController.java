@@ -4,7 +4,7 @@ import com.ownernote.auth.controller.dto.AppleChallenge;
 import com.ownernote.auth.controller.dto.AppleFullName;
 import com.ownernote.auth.controller.dto.AppleLoginRequest;
 import com.ownernote.auth.controller.dto.SocialLoginResult;
-import com.ownernote.auth.service.AppleLoginService;
+import com.ownernote.auth.service.AuthCommandService;
 import com.ownernote.common.controller.dto.FieldErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -22,13 +22,13 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AppleLoginController {
 
-    private final AppleLoginService loginService;
+    private final AuthCommandService commands;
     private final AuthRequestReader requests;
 
     @PostMapping(path = "/challenges", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AppleChallenge> start(HttpServletRequest request) {
         requests.readObject(request, List.of());
-        return ResponseEntity.ok().body(loginService.start());
+        return ResponseEntity.ok().body(commands.startAppleLogin());
     }
 
     @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -39,7 +39,7 @@ public class AppleLoginController {
                 requests.token(body, "identityToken", 8192),
                 requests.token(body, "authorizationCode", 4096),
                 fullName(body.path("fullName")));
-        return ResponseEntity.ok().body(loginService.login(login));
+        return ResponseEntity.ok().body(commands.loginWithApple(login));
     }
 
     private AppleFullName fullName(JsonNode name) {
