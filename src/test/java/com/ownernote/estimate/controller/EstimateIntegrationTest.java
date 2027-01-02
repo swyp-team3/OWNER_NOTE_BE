@@ -126,6 +126,20 @@ class EstimateIntegrationTest {
                 .andExpect(jsonPath("$.error.details[0].code").value("REQUIRED"));
     }
 
+    @Test
+    @DisplayName("계약금을 직접 입력으로 고르고 금액을 보내지 않으면 계약금 필드를 알려주며 400으로 응답한다")
+    void rejectsCustomDepositWithoutAmount() throws Exception {
+        preview("""
+                {"title": "청소", "depositType": "CUSTOM",
+                 "items": [{"name": "청소", "quantity": 1, "unitPrice": 80000, "vatType": "NOT_APPLIED"}]}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.details.length()").value(1))
+                .andExpect(jsonPath("$.error.details[0].field").value("depositAmount"))
+                .andExpect(jsonPath("$.error.details[0].code").value("REQUIRED"));
+    }
+
     private ResultActions preview(String body) throws Exception {
         return mockMvc.perform(post("/api/v1/estimates/preview")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer mock-1")
