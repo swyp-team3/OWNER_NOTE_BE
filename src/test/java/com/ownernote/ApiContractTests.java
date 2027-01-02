@@ -16,6 +16,7 @@ import com.ownernote.estimate.controller.dto.CreateDealRequest;
 import com.ownernote.estimate.controller.dto.EstimateParseResult;
 import com.ownernote.estimate.controller.dto.SharedDocumentResponse;
 import com.ownernote.invoice.controller.dto.InvoiceAction;
+import com.ownernote.invoice.controller.dto.InvoiceContextPayment;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
 import com.ownernote.invoice.controller.dto.InvoicePreviewResponse;
 import com.ownernote.invoice.controller.dto.SendInvoiceResponse;
@@ -299,6 +300,7 @@ class ApiContractTests {
         InvoiceContextResponse prepaid = mapper.treeToValue(context, InvoiceContextResponse.class);
         assertThat(prepaid.receivedAmount()).isEqualTo(160_000L);
         assertThat(prepaid.remainingAmount()).isZero();
+        assertThat(serialize(prepaid)).isEqualTo(context);
 
         JsonNode preview = example(DEAL_DETAIL_PATH + "/invoice/preview", "post", "responses/200", "additionalCharge");
         InvoicePreviewResponse estimate = mapper.treeToValue(preview, InvoicePreviewResponse.class);
@@ -311,6 +313,21 @@ class ApiContractTests {
         assertThat(issued.invoice().receivedAmountAtIssue()).isEqualTo(prepaid.receivedAmount());
         assertThat(issued.invoice().remainingAmount()).isEqualTo(estimate.invoiceAmount());
         assertThat(issued.invoice().payments().getFirst().amount()).isEqualTo(160_000L);
+    }
+
+    @Test
+    @DisplayName("청구서 작성 데이터의 입금 내역은 받은 돈과 맞고 계약금 충당액이 입금액을 넘지 않는다")
+    void invoiceContextPaymentsMatchReceivedAmount() throws IOException {
+        for (String name : new String[]{"example", "prepaid"}) {
+            JsonNode json = example(DEAL_DETAIL_PATH + "/invoice-context", "get", "responses/200", name);
+            InvoiceContextResponse context = mapper.treeToValue(json, InvoiceContextResponse.class);
+
+            assertThat(serialize(context)).isEqualTo(json);
+            assertThat(context.payments().stream().mapToLong(InvoiceContextPayment::amount).sum())
+                    .isEqualTo(context.receivedAmount());
+            assertThat(context.payments()).allSatisfy(payment ->
+                    assertThat(payment.depositCoveredAmount()).isLessThanOrEqualTo(payment.amount()));
+        }
     }
 
     private CompleteWorkResponse completeWorkExample(String name) throws IOException {
