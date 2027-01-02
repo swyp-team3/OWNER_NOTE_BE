@@ -3153,6 +3153,110 @@
         }
       }
     },
+    "/api/v1/deals/today": {
+      "get": {
+        "tags": [
+          "거래·작업"
+        ],
+        "operationId": "listTodayDeals",
+        "summary": "오늘 처리할 거래 목록",
+        "description": "P0 · 로그인\n\n홈의 \"오늘 처리할 거래\" 카드 목록입니다. 카드는 type으로 구분합니다.\n\n- PAYMENT_DUE_TODAY(입금 오늘): 작업 완료(WORK_COMPLETED) 또는 청구·입금 대기(PAYMENT_PENDING) 거래 중 입금 예정일이 오늘이고 남은 돈이 0원보다 큰 거래입니다. 입금 예정일이 지난 거래는 날짜가 오늘이 아니므로 포함하지 않습니다. remainingAmount에 받을 돈을, paymentDueDate에 입금 예정일을 담습니다.\n- WORK_SCHEDULED_TODAY(오늘 작업): 작업 중(WORK_IN_PROGRESS) 거래 중 작업 예정일이 오늘인 거래입니다. 작업 시각은 다루지 않으므로 날짜만 비교하며 workScheduledDate에 작업 예정일을 담고 remainingAmount는 생략합니다.\n\n입금 카드를 먼저, 작업 카드를 나중에 두고, 각 묶음 안에서는 거래 ID 내림차순입니다. 한 거래는 두 종류에 동시에 들어가지 않습니다. 오늘은 한국 날짜(Asia/Seoul) 기준이며 카드 수는 totalCount를 사용합니다.",
+        "security": [
+          {
+            "OwnerNoteBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "처리 완료",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayDealListResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "오늘 처리할 거래 · 입금 오늘 2건, 오늘 작업 1건",
+                    "description": "2026-12-28 기준입니다. 입금 카드를 먼저, 작업 카드를 나중에 두고 각 묶음은 거래 ID 내림차순입니다. 입금 카드에는 remainingAmount와 paymentDueDate가, 작업 카드에는 workScheduledDate가 있습니다.",
+                    "value": {
+                      "totalCount": 3,
+                      "items": [
+                        {
+                          "dealId": "318",
+                          "name": "싱크대 배수구 수리",
+                          "customerName": "김고객",
+                          "status": "WORK_COMPLETED",
+                          "type": "PAYMENT_DUE_TODAY",
+                          "remainingAmount": 160000,
+                          "paymentDueDate": "2026-12-28"
+                        },
+                        {
+                          "dealId": "316",
+                          "name": "사무실 냉난방기 점검",
+                          "customerName": "김고객",
+                          "status": "PAYMENT_PENDING",
+                          "type": "PAYMENT_DUE_TODAY",
+                          "remainingAmount": 160000,
+                          "paymentDueDate": "2026-12-28"
+                        },
+                        {
+                          "dealId": "301",
+                          "name": "에어컨 1대 청소",
+                          "customerName": "김고객",
+                          "status": "WORK_IN_PROGRESS",
+                          "type": "WORK_SCHEDULED_TODAY",
+                          "workScheduledDate": "2026-12-28"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED · 다시 로그인해 주세요.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "다시 로그인해 주세요.",
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "다시 로그인해 주세요.",
+                        "requestId": "req_example_today_deals_401",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/deals/{dealId}/estimate": {
       "get": {
         "tags": [
@@ -12206,6 +12310,93 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkCompletedUnpaidDealListItem"
+            },
+            "minItems": 0,
+            "description": "목록"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "description": "전체 검색 결과 건수"
+          }
+        },
+        "required": [
+          "items",
+          "totalCount"
+        ]
+      },
+      "TodayDealType": {
+        "type": "string",
+        "enum": [
+          "PAYMENT_DUE_TODAY",
+          "WORK_SCHEDULED_TODAY"
+        ],
+        "description": "PAYMENT_DUE_TODAY는 입금 예정일이 오늘인 입금 카드, WORK_SCHEDULED_TODAY는 작업 예정일이 오늘인 작업 카드입니다."
+      },
+      "TodayDealListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "오늘 처리할 거래 카드입니다. 입금 카드(PAYMENT_DUE_TODAY)와 작업 카드(WORK_SCHEDULED_TODAY)를 type으로 구분합니다.",
+        "properties": {
+          "dealId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "description": "거래 ID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "거래명"
+          },
+          "customerName": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "고객 이름. 없으면 거래명만 표시합니다."
+          },
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TodayDealType"
+          },
+          "remainingAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "현재 받을 돈 (원). 입금 카드(PAYMENT_DUE_TODAY)에만 담고 작업 카드에서는 생략합니다."
+          },
+          "paymentDueDate": {
+            "type": "string",
+            "format": "date",
+            "description": "입금 예정일입니다. 입금 카드(PAYMENT_DUE_TODAY)에만 담으며 항상 오늘입니다. 작업 카드에서는 생략합니다."
+          },
+          "workScheduledDate": {
+            "type": "string",
+            "format": "date",
+            "description": "작업 예정일입니다. 작업 카드(WORK_SCHEDULED_TODAY)에만 담으며 항상 오늘입니다. 입금 카드에서는 생략합니다."
+          }
+        },
+        "required": [
+          "dealId",
+          "name",
+          "status",
+          "type"
+        ]
+      },
+      "TodayDealListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "조건에 맞는 거래를 모두 담습니다. 페이지로 나누지 않습니다.",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayDealListItem"
             },
             "minItems": 0,
             "description": "목록"

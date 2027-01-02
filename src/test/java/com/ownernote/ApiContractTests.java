@@ -7,6 +7,8 @@ import com.ownernote.deal.controller.dto.DealListItem;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
+import com.ownernote.deal.controller.dto.TodayDealListResponse;
+import com.ownernote.deal.controller.dto.TodayDealType;
 import com.ownernote.deal.controller.dto.ChangeWorkScheduleRequest;
 import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
 import com.ownernote.deal.controller.dto.WorkScheduleResponse;
@@ -214,6 +216,24 @@ class ApiContractTests {
         assertThat(list.items().get(1).paymentDueDate()).isNotNull();
         assertThat(list.items().get(3).status()).isEqualTo(DealStatus.WORK_COMPLETED);
         assertThat(list.items().get(3).paymentDueDate()).isNull();
+    }
+
+    @Test
+    @DisplayName("오늘 처리할 거래 목록은 입금 카드를 먼저 두고 작업 카드에는 받을 금액을 생략한다")
+    void listTodayDealsWithPaymentCardsFirst() throws IOException {
+        JsonNode json = example(DEALS_PATH + "/today", "get", "responses/200", "example");
+        TodayDealListResponse list = mapper.treeToValue(json, TodayDealListResponse.class);
+
+        assertThat(serialize(list)).isEqualTo(json);
+        assertThat(list.totalCount()).isEqualTo(list.items().size());
+        assertThat(list.items()).extracting(deal -> deal.type()).containsExactly(
+                TodayDealType.PAYMENT_DUE_TODAY, TodayDealType.PAYMENT_DUE_TODAY, TodayDealType.WORK_SCHEDULED_TODAY);
+        assertThat(list.items()).extracting(deal -> deal.remainingAmount()).containsExactly(160_000L, 160_000L, null);
+        assertThat(list.items().getLast().status()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        assertThat(list.items()).extracting(deal -> deal.paymentDueDate())
+                .containsExactly(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 28), null);
+        assertThat(list.items()).extracting(deal -> deal.workScheduledDate())
+                .containsExactly(null, null, LocalDate.of(2026, 12, 28));
     }
 
     @Test

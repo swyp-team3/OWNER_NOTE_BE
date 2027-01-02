@@ -7,6 +7,7 @@ import com.ownernote.deal.controller.dto.ConfirmWorkResponse;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
+import com.ownernote.deal.controller.dto.TodayDealListResponse;
 import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
 import com.ownernote.deal.controller.dto.WorkScheduleResponse;
 import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
@@ -57,6 +58,11 @@ public class DealController {
     @GetMapping("/work-completed-unpaid")
     public WorkCompletedUnpaidDealListResponse getWorkCompletedUnpaidDeals(@LoginMember Long memberId) {
         return dealQueryService.getWorkCompletedUnpaidDeals(memberId);
+    }
+
+    @GetMapping("/today")
+    public TodayDealListResponse getTodayDeals(@LoginMember Long memberId) {
+        return dealQueryService.getTodayDeals(memberId);
     }
 
     @PostMapping("/{dealId}/work/confirm")

@@ -395,6 +395,170 @@ class DealRepositoryTest {
         }
     }
 
+    @Nested
+    @DisplayName("입금 예정일이 지정한 날짜인 거래 조회")
+    class FindPaymentDueDealsOn {
+
+        @Test
+        @DisplayName("작업 완료와 청구·입금 대기 거래 중 입금 예정일이 그날인 거래만 조회한다")
+        void findsWorkCompletedAndPaymentPendingDealsDueOnDate() {
+            Long workCompleted = saveUnpaid(businessId, "작업 완료", DealStatus.WORK_COMPLETED, TODAY);
+            Long paymentPending = saveUnpaid(businessId, "입금 대기", DealStatus.PAYMENT_PENDING, TODAY);
+            saveUnpaid(businessId, "어제", DealStatus.PAYMENT_PENDING, TODAY.minusDays(1));
+            saveUnpaid(businessId, "내일", DealStatus.PAYMENT_PENDING, TODAY.plusDays(1));
+            saveUnpaid(businessId, "예정일 미정", DealStatus.PAYMENT_PENDING, null);
+            saveUnpaid(businessId, "작업 중", DealStatus.WORK_IN_PROGRESS, TODAY);
+            saveUnpaid(businessId, "입금 완료", DealStatus.PAYMENT_COMPLETED, TODAY);
+
+            var rows = dealRepository.findPaymentDueDealsOn(
+                    MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).extracting(WorkCompletedUnpaidDealRow::getDealId)
+                    .containsExactlyInAnyOrder(workCompleted, paymentPending);
+        }
+
+        @Test
+        @DisplayName("다른 회원의 거래는 제외한다")
+        void excludesDealsOfOtherMembers() {
+            Long mine = saveUnpaid(businessId, "내 거래", DealStatus.PAYMENT_PENDING, TODAY);
+            saveUnpaid(otherBusinessId, "남의 거래", DealStatus.PAYMENT_PENDING, TODAY);
+
+            var rows = dealRepository.findPaymentDueDealsOn(
+                    MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).extracting(WorkCompletedUnpaidDealRow::getDealId).containsExactly(mine);
+        }
+
+        @Test
+        @DisplayName("거래 ID가 큰 순서로 정렬한다")
+        void sortsByDealIdDescending() {
+            Long first = saveUnpaid(businessId, "첫째", DealStatus.PAYMENT_PENDING, TODAY);
+            Long second = saveUnpaid(businessId, "둘째", DealStatus.WORK_COMPLETED, TODAY);
+            Long third = saveUnpaid(businessId, "셋째", DealStatus.PAYMENT_PENDING, TODAY);
+
+            var rows = dealRepository.findPaymentDueDealsOn(
+                    MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).extracting(WorkCompletedUnpaidDealRow::getDealId).containsExactly(third, second, first);
+        }
+
+        @Test
+        @DisplayName("거래명, 고객명, 상태, 입금 예정일, 견적서 합계를 함께 조회한다")
+        void fetchesCardFields() {
+            Long dealId = saveUnpaid(businessId, "보일러 점검", DealStatus.PAYMENT_PENDING, TODAY);
+
+            var rows = dealRepository.findPaymentDueDealsOn(
+                    MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getName()).isEqualTo("보일러 점검");
+                assertThat(row.getCustomerName()).isEqualTo("김고객");
+                assertThat(row.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
+                assertThat(row.getPaymentDueDate()).isEqualTo(TODAY);
+                assertThat(row.getTotalAmount()).isEqualTo(new Money(300_000));
+            });
+        }
+
+        @Test
+        @DisplayName("수정으로 취소된 견적서는 제외하고 거래를 한 번만 조회한다")
+        void excludesCanceledEstimates() {
+            Long dealId = saveUnpaid(businessId, "수정한 거래", DealStatus.PAYMENT_PENDING, TODAY);
+            saveCanceledEstimate(dealId, null);
+
+            var rows = dealRepository.findPaymentDueDealsOn(
+                    MEMBER_ID, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getCustomerName()).isEqualTo("김고객");
+                assertThat(row.getTotalAmount()).isEqualTo(new Money(300_000));
+            });
+        }
+
+        private Long saveUnpaid(Long businessId, String name, DealStatus status, LocalDate paymentDueDate) {
+            Deal deal = dealRepository.save(DealFixture.deal(businessId, name, status, null, paymentDueDate));
+            estimateRepository.save(EstimateFixture.estimate(deal.getDealId(), "김고객", 300_000));
+            return deal.getDealId();
+        }
+    }
+
+    @Nested
+    @DisplayName("작업 예정일이 지정한 날짜인 거래 조회")
+    class FindScheduledDealsOn {
+
+        @Test
+        @DisplayName("지정한 상태이고 작업 예정일이 그날인 거래만 조회한다")
+        void findsDealsOfStatusScheduledOnDate() {
+            Long today = saveDealScheduled(businessId, "오늘", DealStatus.WORK_IN_PROGRESS, TODAY);
+            saveDealScheduled(businessId, "어제", DealStatus.WORK_IN_PROGRESS, TODAY.minusDays(1));
+            saveDealScheduled(businessId, "내일", DealStatus.WORK_IN_PROGRESS, TODAY.plusDays(1));
+            saveDealScheduled(businessId, "일정 미정", DealStatus.WORK_IN_PROGRESS, null);
+            saveDealScheduled(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, TODAY);
+            saveDealScheduled(businessId, "작업 완료", DealStatus.WORK_COMPLETED, TODAY);
+
+            var rows = dealRepository.findScheduledDealsOn(
+                    MEMBER_ID, DealStatus.WORK_IN_PROGRESS, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).extracting(ScheduledDealRow::getDealId).containsExactly(today);
+        }
+
+        @Test
+        @DisplayName("다른 회원의 거래는 제외한다")
+        void excludesDealsOfOtherMembers() {
+            Long mine = saveDealScheduled(businessId, "내 거래", DealStatus.WORK_IN_PROGRESS, TODAY);
+            saveDealScheduled(otherBusinessId, "남의 거래", DealStatus.WORK_IN_PROGRESS, TODAY);
+
+            var rows = dealRepository.findScheduledDealsOn(
+                    MEMBER_ID, DealStatus.WORK_IN_PROGRESS, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).extracting(ScheduledDealRow::getDealId).containsExactly(mine);
+        }
+
+        @Test
+        @DisplayName("거래 ID가 큰 순서로 정렬한다")
+        void sortsByDealIdDescending() {
+            Long first = saveDealScheduled(businessId, "첫째", DealStatus.WORK_IN_PROGRESS, TODAY);
+            Long second = saveDealScheduled(businessId, "둘째", DealStatus.WORK_IN_PROGRESS, TODAY);
+
+            var rows = dealRepository.findScheduledDealsOn(
+                    MEMBER_ID, DealStatus.WORK_IN_PROGRESS, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).extracting(ScheduledDealRow::getDealId).containsExactly(second, first);
+        }
+
+        @Test
+        @DisplayName("거래명, 고객명, 작업 예정일을 함께 조회한다")
+        void fetchesCardFields() {
+            Long dealId = saveDealScheduled(businessId, "보일러 점검", DealStatus.WORK_IN_PROGRESS, TODAY, "김고객");
+
+            var rows = dealRepository.findScheduledDealsOn(
+                    MEMBER_ID, DealStatus.WORK_IN_PROGRESS, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getName()).isEqualTo("보일러 점검");
+                assertThat(row.getCustomerName()).isEqualTo("김고객");
+                assertThat(row.getScheduledDate()).isEqualTo(TODAY);
+            });
+        }
+
+        @Test
+        @DisplayName("수정으로 취소된 견적서는 제외하고 거래를 한 번만 조회한다")
+        void excludesCanceledEstimates() {
+            Long dealId = saveDealScheduled(businessId, "수정한 거래", DealStatus.WORK_IN_PROGRESS, TODAY, "김고객");
+            saveCanceledEstimate(dealId, null);
+
+            var rows = dealRepository.findScheduledDealsOn(
+                    MEMBER_ID, DealStatus.WORK_IN_PROGRESS, TODAY, EstimateStatus.CANCELED);
+
+            assertThat(rows).singleElement().satisfies(row -> {
+                assertThat(row.getDealId()).isEqualTo(dealId);
+                assertThat(row.getCustomerName()).isEqualTo("김고객");
+            });
+        }
+    }
+
     private Long saveDealScheduled(Long businessId, String name, DealStatus status, LocalDate scheduledDate) {
         return saveDealScheduled(businessId, name, status, scheduledDate, "고객");
     }
