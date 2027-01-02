@@ -10,6 +10,7 @@ import com.ownernote.common.exception.ErrorCode;
 import jakarta.servlet.ServletException;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -42,26 +43,30 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
-        return invalidField(exception.getName(), FieldErrorCode.INVALID_VALUE, exception);
+        return invalidField(exception.getName(), FieldErrorCode.INVALID_VALUE);
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException exception) {
-        return invalidField(exception.getParameterName(), FieldErrorCode.REQUIRED, exception);
+        return invalidField(exception.getParameterName(), FieldErrorCode.REQUIRED);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleInvalidBody(MethodArgumentNotValidException exception) {
-        log.warn("[{}] {}", CommonErrorCode.VALIDATION_FAILED.code(), exception.getMessage());
         List<FieldError> details = exception.getBindingResult().getFieldErrors().stream()
                 .map(error -> new FieldError(error.getField(), toFieldErrorCode(error.getCode())))
                 .toList();
+        // 예외 메시지에는 사용자가 보낸 값(rejected value)이 들어가므로 필드와 오류 코드만 남긴다.
+        log.warn("[{}] 검증 실패 {}", CommonErrorCode.VALIDATION_FAILED.code(), details);
         return respond(CommonErrorCode.VALIDATION_FAILED, details);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableJson(HttpMessageNotReadableException exception) {
-        log.warn("[{}] {}", CommonErrorCode.INVALID_JSON.code(), exception.getMessage());
+        // 예외 메시지에는 요청 본문의 값이 들어갈 수 있어 원인 예외의 종류만 남긴다.
+        log.warn("[{}] 요청 본문을 읽을 수 없습니다. 원인: {}",
+                CommonErrorCode.INVALID_JSON.code(),
+                NestedExceptionUtils.getMostSpecificCause(exception).getClass().getSimpleName());
         return respond(CommonErrorCode.INVALID_JSON, List.of());
     }
 
@@ -104,9 +109,11 @@ public class GlobalExceptionHandler {
         };
     }
 
-    private ResponseEntity<ErrorResponse> invalidField(String field, FieldErrorCode fieldErrorCode, Exception exception) {
-        log.warn("[{}] {}", CommonErrorCode.VALIDATION_FAILED.code(), exception.getMessage());
-        return respond(CommonErrorCode.VALIDATION_FAILED, List.of(new FieldError(field, fieldErrorCode)));
+    private ResponseEntity<ErrorResponse> invalidField(String field, FieldErrorCode fieldErrorCode) {
+        FieldError detail = new FieldError(field, fieldErrorCode);
+        // 예외 메시지에는 사용자가 보낸 값이 들어가므로 필드와 오류 코드만 남긴다.
+        log.warn("[{}] 검증 실패 {}", CommonErrorCode.VALIDATION_FAILED.code(), List.of(detail));
+        return respond(CommonErrorCode.VALIDATION_FAILED, List.of(detail));
     }
 
     private ResponseEntity<ErrorResponse> respond(ErrorCode errorCode, List<FieldError> details) {

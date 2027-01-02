@@ -1,5 +1,8 @@
 package com.ownernote.common.controller;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.ownernote.common.controller.dto.ErrorResponse;
 import com.ownernote.common.controller.dto.FieldError;
 import com.ownernote.common.controller.dto.FieldErrorCode;
@@ -11,6 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpInputMessage;
@@ -18,13 +22,16 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,15 +41,35 @@ class GlobalExceptionHandlerTest {
     private static final String REQUEST_ID = "req-test";
 
     private final GlobalExceptionHandler handler = new GlobalExceptionHandler();
+    private final ListAppender<ILoggingEvent> logAppender = new ListAppender<>();
+    private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @BeforeEach
     void setUp() {
         MDC.put("requestId", REQUEST_ID);
+        logAppender.start();
+        handlerLogger.addAppender(logAppender);
     }
 
     @AfterEach
     void tearDown() {
         MDC.remove("requestId");
+        handlerLogger.detachAppender(logAppender);
+        logAppender.stop();
+    }
+
+    private String loggedMessages() {
+        return logAppender.list.stream().map(ILoggingEvent::getFormattedMessage).collect(Collectors.joining("\n"));
+    }
+
+    private void dummy(String argument) {
+    }
+
+    private record PhoneRequest(String customerPhone) {
+
+        public String getCustomerPhone() {
+            return customerPhone;
+        }
     }
 
     @Test
@@ -105,6 +132,31 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().error().code()).isEqualTo("VALIDATION_FAILED");
         assertThat(response.getBody().error().details())
                 .containsExactly(new FieldError("month", FieldErrorCode.REQUIRED));
+    }
+
+    @Test
+    @DisplayName("본문 검증에 실패하면 로그에는 필드와 오류 코드만 남기고 사용자가 보낸 값은 남기지 않는다")
+    void logsOnlyFieldAndCodeForInvalidBody() throws Exception {
+        var bindingResult = new BeanPropertyBindingResult(new PhoneRequest("010-1234-5678"), "request");
+        bindingResult.rejectValue("customerPhone", "Size");
+        var parameter = new MethodParameter(getClass().getDeclaredMethod("dummy", String.class), 0);
+
+        ResponseEntity<ErrorResponse> response = handler.handleInvalidBody(new MethodArgumentNotValidException(parameter, bindingResult));
+
+        assertThat(response.getBody().error().details())
+                .containsExactly(new FieldError("customerPhone", FieldErrorCode.MAX_LENGTH_EXCEEDED));
+        assertThat(loggedMessages()).contains("customerPhone", "MAX_LENGTH_EXCEEDED").doesNotContain("010-1234-5678");
+    }
+
+    @Test
+    @DisplayName("JSON을 읽을 수 없을 때 로그에는 원인 예외의 종류만 남기고 요청 본문의 값은 남기지 않는다")
+    void logsOnlyCauseTypeForUnreadableJson() {
+        var cause = new IllegalArgumentException("customerName=홍길동");
+        var exception = new HttpMessageNotReadableException("JSON parse error: customerName=홍길동", cause, (HttpInputMessage) null);
+
+        handler.handleUnreadableJson(exception);
+
+        assertThat(loggedMessages()).contains("INVALID_JSON", "IllegalArgumentException").doesNotContain("홍길동");
     }
 
     @Test
