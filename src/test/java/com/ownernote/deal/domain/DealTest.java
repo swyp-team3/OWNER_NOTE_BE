@@ -161,17 +161,17 @@ class DealTest {
     @DisplayName("작업 일정 변경")
     class ChangeWorkSchedule {
 
-        private static final LocalDateTime NEW_SCHEDULE = LocalDateTime.of(2027, 1, 5, 14, 0);
+        private static final LocalDate NEW_SCHEDULE = LocalDate.of(2027, 1, 5);
 
         @ParameterizedTest
         @EnumSource(value = DealStatus.class, names = {"ESTIMATE_CONFIRMED", "WORK_IN_PROGRESS"})
-        @DisplayName("견적 확정과 작업 중인 거래는 일정이 없으면 작업 예정 일시를 정한다")
+        @DisplayName("견적 확정과 작업 중인 거래는 일정이 없으면 작업 예정일을 정한다")
         void setsScheduleOfConfirmedOrInProgressDeal(DealStatus status) {
             Deal deal = DealFixture.deal(1L, status, null, null);
 
             deal.changeWorkSchedule(NEW_SCHEDULE);
 
-            assertThat(deal.getScheduledAt()).isEqualTo(NEW_SCHEDULE);
+            assertThat(deal.getScheduledDate()).isEqualTo(NEW_SCHEDULE);
         }
 
         @ParameterizedTest
@@ -179,15 +179,15 @@ class DealTest {
         @DisplayName("이미 일정이 있으면 작업 일정을 바꿀 수 없고 기존 일정을 유지한다")
         void rejectsDealWithSchedule(DealStatus status) {
             Deal deal = dealOf(status);
-            LocalDateTime before = deal.getScheduledAt();
+            LocalDate before = deal.getScheduledDate();
 
             assertBusinessError(() -> deal.changeWorkSchedule(NEW_SCHEDULE), DealErrorCode.WORK_SCHEDULE_ALREADY_SET);
 
-            assertThat(deal.getScheduledAt()).isEqualTo(before);
+            assertThat(deal.getScheduledDate()).isEqualTo(before);
         }
 
         @Test
-        @DisplayName("작업 예정 일시를 정해도 거래 상태와 상태 변경 일시는 그대로다")
+        @DisplayName("작업 예정일을 정해도 거래 상태와 상태 변경 일시는 그대로다")
         void keepsStatusAndStatusChangedAt() {
             Deal deal = Deal.create(1L, null, "거래", null, null, "share-token", NOW);
             deal.confirmEstimate(NOW);
@@ -203,11 +203,11 @@ class DealTest {
         @DisplayName("견적 확정이나 작업 중이 아닌 거래는 작업 일정을 바꿀 수 없고 일정을 유지한다")
         void rejectsOtherStatuses(DealStatus status) {
             Deal deal = dealOf(status);
-            LocalDateTime before = deal.getScheduledAt();
+            LocalDate before = deal.getScheduledDate();
 
             assertBusinessError(() -> deal.changeWorkSchedule(NEW_SCHEDULE), DealErrorCode.INVALID_DEAL_STATUS);
 
-            assertThat(deal.getScheduledAt()).isEqualTo(before);
+            assertThat(deal.getScheduledDate()).isEqualTo(before);
         }
     }
 
@@ -491,11 +491,11 @@ class DealTest {
     }
 
     private Deal newDeal() {
-        return Deal.create(1L, null, "거래", NOW.plusDays(1), LocalDate.of(2027, 1, 10), "share-token", NOW);
+        return Deal.create(1L, null, "거래", NOW.toLocalDate().plusDays(1), LocalDate.of(2027, 1, 10), "share-token", NOW);
     }
 
     private Deal dealOf(DealStatus status) {
-        return DealFixture.deal(1L, status, NOW.plusDays(1), null);
+        return DealFixture.deal(1L, status, NOW.toLocalDate().plusDays(1), null);
     }
 
     private Deal confirmedDeal() {

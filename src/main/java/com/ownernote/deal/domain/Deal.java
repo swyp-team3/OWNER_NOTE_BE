@@ -39,7 +39,7 @@ public class Deal extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private DealStatus status;
 
-    private LocalDateTime scheduledAt;
+    private LocalDate scheduledDate;
 
     private LocalDateTime confirmedAt;
 
@@ -61,7 +61,7 @@ public class Deal extends BaseTimeEntity {
             Long businessId,
             Long customerId,
             String name,
-            LocalDateTime scheduledAt,
+            LocalDate scheduledDate,
             LocalDate paymentDueDate,
             String shareToken,
             LocalDateTime statusChangedAt
@@ -70,7 +70,7 @@ public class Deal extends BaseTimeEntity {
         deal.businessId = businessId;
         deal.customerId = customerId;
         deal.name = name;
-        deal.scheduledAt = scheduledAt;
+        deal.scheduledDate = scheduledDate;
         deal.paymentDueDate = paymentDueDate;
         deal.shareToken = shareToken;
         deal.status = DealStatus.ESTIMATE_SENT;
@@ -86,16 +86,16 @@ public class Deal extends BaseTimeEntity {
         transitionTo(DealStatus.ESTIMATE_CONFIRMED, changedAt);
     }
 
-    public void changeWorkSchedule(LocalDateTime scheduledAt) {
+    public void changeWorkSchedule(LocalDate scheduledDate) {
         if (status != DealStatus.ESTIMATE_CONFIRMED && status != DealStatus.WORK_IN_PROGRESS) {
             throw new BusinessException(
                     DealErrorCode.INVALID_DEAL_STATUS,
                     "작업 일정은 견적 확정 또는 작업 중 거래에서만 바꿀 수 있습니다. 현재 상태: %s".formatted(status));
         }
-        if (this.scheduledAt != null) {
+        if (this.scheduledDate != null) {
             throw new BusinessException(DealErrorCode.WORK_SCHEDULE_ALREADY_SET, "이미 작업 일정이 있습니다. 한 번 정한 일정은 바꿀 수 없습니다.");
         }
-        this.scheduledAt = scheduledAt;
+        this.scheduledDate = scheduledDate;
     }
 
     public void confirmWork(LocalDateTime confirmedAt) {

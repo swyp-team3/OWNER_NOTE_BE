@@ -18,8 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.util.List;
 
 @Service
@@ -40,12 +40,12 @@ public class DealCommandService {
         return ConfirmWorkResponse.from(deal, clock.getZone());
     }
 
-    public WorkScheduleResponse changeWorkSchedule(Long memberId, Long dealId, OffsetDateTime workScheduledAt) {
+    public WorkScheduleResponse changeWorkSchedule(Long memberId, Long dealId, LocalDate workScheduledDate) {
         Deal deal = findDeal(memberId, dealId);
 
-        deal.changeWorkSchedule(workScheduledAt.atZoneSameInstant(clock.getZone()).toLocalDateTime());
+        deal.changeWorkSchedule(workScheduledDate);
 
-        return WorkScheduleResponse.from(deal, clock.getZone());
+        return WorkScheduleResponse.from(deal);
     }
 
     public CompleteWorkResponse completeWork(Long memberId, Long dealId) {

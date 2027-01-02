@@ -59,7 +59,7 @@ class ApiContractTests {
         JsonNode json = serialize(mapper.treeToValue(response, EstimateParseResult.class));
 
         assertThat(json).isEqualTo(response);
-        assertThat(json.at("/workSchedule/time").isNull()).isTrue();
+        assertThat(json.at("/workScheduledDate").isNull()).isTrue();
     }
 
     @Test
@@ -153,11 +153,10 @@ class ApiContractTests {
 
         assertThat(list.totalCount()).isEqualTo(list.items().size());
         assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("313", "311", "310");
-        assertThat(list.items().getFirst().workScheduledAt().toInstant())
-                .isEqualTo(OffsetDateTime.parse("2026-12-28T09:00:00+09:00").toInstant());
+        assertThat(list.items().getFirst().workScheduledDate()).isEqualTo(LocalDate.of(2026, 12, 28));
         assertThat(list.items()).extracting(deal -> deal.workScheduledDayOfWeek())
                 .containsExactly(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, null);
-        assertThat(list.items().getLast().workScheduledAt()).isNull();
+        assertThat(list.items().getLast().workScheduledDate()).isNull();
     }
 
     @Test
@@ -175,7 +174,7 @@ class ApiContractTests {
     }
 
     @Test
-    @DisplayName("작업 일정 변경은 작업 예정 일시만 주고받으며 응답에 견적서 ID를 보내지 않는다")
+    @DisplayName("작업 일정 변경은 작업 예정일만 주고받으며 응답에 견적서 ID를 보내지 않는다")
     void changeWorkScheduleDoesNotTouchEstimate() throws IOException {
         JsonNode request = example(DEAL_DETAIL_PATH + "/work-schedule", "patch", "requestBody", "example");
         JsonNode response = example(DEAL_DETAIL_PATH + "/work-schedule", "patch", "responses/200", "example");
@@ -183,10 +182,9 @@ class ApiContractTests {
         ChangeWorkScheduleRequest parsedRequest = mapper.treeToValue(request, ChangeWorkScheduleRequest.class);
         WorkScheduleResponse parsedResponse = mapper.treeToValue(response, WorkScheduleResponse.class);
 
-        assertThat(parsedRequest.workScheduledAt().toInstant())
-                .isEqualTo(OffsetDateTime.parse("2026-12-28T14:00:00+09:00").toInstant());
+        assertThat(parsedRequest.workScheduledDate()).isEqualTo(LocalDate.of(2026, 12, 28));
         assertThat(parsedResponse.dealId()).isEqualTo("301");
-        assertThat(parsedResponse.workScheduledAt().toInstant()).isEqualTo(parsedRequest.workScheduledAt().toInstant());
+        assertThat(parsedResponse.workScheduledDate()).isEqualTo(parsedRequest.workScheduledDate());
         assertThat(response.has("estimateId")).isFalse();
     }
 
@@ -197,9 +195,8 @@ class ApiContractTests {
         WorkInProgressDealListResponse list = mapper.treeToValue(json, WorkInProgressDealListResponse.class);
 
         assertThat(list.items()).extracting(deal -> deal.dealId()).containsExactly("301", "302", "308");
-        assertThat(list.items().getFirst().workScheduledAt().toInstant())
-                .isEqualTo(OffsetDateTime.parse("2026-12-28T10:00:00+09:00").toInstant());
-        assertThat(list.items().getLast().workScheduledAt()).isNull();
+        assertThat(list.items().getFirst().workScheduledDate()).isEqualTo(LocalDate.of(2026, 12, 28));
+        assertThat(list.items().getLast().workScheduledDate()).isNull();
     }
 
     @Test

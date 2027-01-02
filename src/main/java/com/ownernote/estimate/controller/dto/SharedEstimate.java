@@ -7,7 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * 생략 가능한 필드: acceptedBy, acceptedAt, workAddress, workScheduledAt, paymentDueDate, customerNote
+ * 생략 가능한 필드: acceptedBy, acceptedAt, workAddress, workScheduledDate, paymentDueDate, customerNote
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SharedEstimate(
@@ -18,7 +18,7 @@ public record SharedEstimate(
         String estimateNumber,
         String title,
         String workAddress,
-        OffsetDateTime workScheduledAt,
+        LocalDate workScheduledDate,
         List<EstimateItemResponse> items,
         VatType vatType,
         DepositType depositType,

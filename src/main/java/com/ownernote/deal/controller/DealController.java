@@ -75,7 +75,7 @@ public class DealController {
             @PathVariable Long dealId,
             @Valid @RequestBody ChangeWorkScheduleRequest request
     ) {
-        return dealCommandService.changeWorkSchedule(memberId, dealId, request.workScheduledAt());
+        return dealCommandService.changeWorkSchedule(memberId, dealId, request.workScheduledDate());
     }
 
     @GetMapping("/summary")

@@ -11,11 +11,10 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * 생략 가능한 필드: customer, workAddress, workScheduledAt, depositAmount, paymentDueDate, customerNote, supplier
+ * 생략 가능한 필드: customer, workAddress, workScheduledDate, depositAmount, paymentDueDate, customerNote, supplier
  * supplier는 이 견적서에만 적용합니다. 고객 정보는 생략할 수 있습니다.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -24,7 +23,7 @@ public record CreateDealRequest(
         @NotBlank @Size(max = 100) String title,
         @Valid EstimateCustomerRequest customer,
         @NullOrNotBlank @Size(max = 255) String workAddress,
-        OffsetDateTime workScheduledAt,
+        LocalDate workScheduledDate,
         @NotEmpty List<@NotNull @Valid EstimateItemRequest> items,
         @NotNull VatType vatType,
         @NotNull DepositType depositType,

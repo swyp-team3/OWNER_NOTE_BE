@@ -17,18 +17,18 @@ public final class DealFixture {
 
     private static final LocalDateTime TRANSITION_AT = LocalDateTime.of(2026, 12, 1, 9, 0);
 
-    public static Deal deal(Long businessId, DealStatus status, LocalDateTime scheduledAt, LocalDate paymentDueDate) {
-        return deal(businessId, "거래", status, scheduledAt, paymentDueDate);
+    public static Deal deal(Long businessId, DealStatus status, LocalDate scheduledDate, LocalDate paymentDueDate) {
+        return deal(businessId, "거래", status, scheduledDate, paymentDueDate);
     }
 
     public static Deal deal(
             Long businessId,
             String name,
             DealStatus status,
-            LocalDateTime scheduledAt,
+            LocalDate scheduledDate,
             LocalDate paymentDueDate
     ) {
-        return deal(businessId, name, status, scheduledAt, paymentDueDate, TRANSITION_AT);
+        return deal(businessId, name, status, scheduledDate, paymentDueDate, TRANSITION_AT);
     }
 
     /**
@@ -38,11 +38,11 @@ public final class DealFixture {
             Long businessId,
             String name,
             DealStatus status,
-            LocalDateTime scheduledAt,
+            LocalDate scheduledDate,
             LocalDate paymentDueDate,
             LocalDateTime changedAt
     ) {
-        Deal deal = Deal.create(businessId, null, name, scheduledAt, paymentDueDate, UUID.randomUUID().toString(), changedAt);
+        Deal deal = Deal.create(businessId, null, name, scheduledDate, paymentDueDate, UUID.randomUUID().toString(), changedAt);
         advanceTo(deal, status, changedAt);
         return deal;
     }

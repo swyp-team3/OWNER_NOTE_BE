@@ -38,14 +38,12 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
             join Business b on d.businessId = b.businessId
             where b.memberId = :memberId
               and d.status = :status
-              and d.scheduledAt >= :from
-              and d.scheduledAt < :to
+              and d.scheduledDate = :date
             """)
-    long countScheduledBetween(
+    long countScheduledOn(
             @Param("memberId") Long memberId,
             @Param("status") DealStatus status,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to
+            @Param("date") LocalDate date
     );
 
     @Query("""
@@ -89,13 +87,13 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
 
     @Query("""
             select d.dealId as dealId, d.name as name,
-                   e.customerName as customerName, d.scheduledAt as scheduledAt
+                   e.customerName as customerName, d.scheduledDate as scheduledDate
             from Deal d
             join Business b on d.businessId = b.businessId
             join Estimate e on e.dealId = d.dealId and e.status <> :canceled
             where b.memberId = :memberId
               and d.status = :status
-            order by case when d.scheduledAt is null then 1 else 0 end, d.scheduledAt asc, d.dealId desc
+            order by case when d.scheduledDate is null then 1 else 0 end, d.scheduledDate asc, d.dealId desc
             """)
     List<ScheduledDealRow> findDealsByStatusOrderedBySchedule(
             @Param("memberId") Long memberId,

@@ -67,7 +67,7 @@ public class DealQueryService {
         List<EstimateConfirmedDealListItem> items = dealRepository
                 .findDealsByStatusOrderedBySchedule(memberId, DealStatus.ESTIMATE_CONFIRMED, EstimateStatus.CANCELED)
                 .stream()
-                .map(row -> EstimateConfirmedDealListItem.of(row, clock.getZone()))
+                .map(row -> EstimateConfirmedDealListItem.of(row))
                 .toList();
 
         return EstimateConfirmedDealListResponse.of(items);
@@ -77,7 +77,7 @@ public class DealQueryService {
         List<WorkInProgressDealListItem> items = dealRepository
                 .findDealsByStatusOrderedBySchedule(memberId, DealStatus.WORK_IN_PROGRESS, EstimateStatus.CANCELED)
                 .stream()
-                .map(row -> WorkInProgressDealListItem.of(row, clock.getZone()))
+                .map(row -> WorkInProgressDealListItem.of(row))
                 .toList();
 
         return WorkInProgressDealListResponse.of(items);
@@ -124,8 +124,8 @@ public class DealQueryService {
         dealRepository.countByStatus(memberId)
                 .forEach(count -> countsByStatus.put(count.getStatus(), count.getDealCount()));
 
-        long scheduledTodayCount = dealRepository.countScheduledBetween(
-                memberId, DealStatus.WORK_IN_PROGRESS, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        long scheduledTodayCount = dealRepository.countScheduledOn(
+                memberId, DealStatus.WORK_IN_PROGRESS, today);
         long overdueCount = dealRepository.countPaymentDueBefore(memberId, DealStatus.PAYMENT_PENDING, today);
 
         return DealSummaryResponse.of(countsByStatus, scheduledTodayCount, overdueCount);

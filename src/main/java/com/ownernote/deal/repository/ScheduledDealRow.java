@@ -1,6 +1,6 @@
 package com.ownernote.deal.repository;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 public interface ScheduledDealRow {
 
@@ -10,5 +10,5 @@ public interface ScheduledDealRow {
 
     String getCustomerName();
 
-    LocalDateTime getScheduledAt();
+    LocalDate getScheduledDate();
 }

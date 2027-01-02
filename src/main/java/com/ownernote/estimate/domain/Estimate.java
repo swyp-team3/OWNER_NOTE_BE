@@ -85,7 +85,7 @@ public class Estimate extends BaseTimeEntity {
 
     private String workAddress;
 
-    private LocalDateTime scheduledAt;
+    private LocalDate scheduledDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -142,7 +142,7 @@ public class Estimate extends BaseTimeEntity {
             String customerCompanyName,
             String customerRegistrationNumber,
             String workAddress,
-            LocalDateTime scheduledAt,
+            LocalDate scheduledDate,
             VatType vatType,
             Money supplyAmount,
             Money vatAmount,
@@ -171,7 +171,7 @@ public class Estimate extends BaseTimeEntity {
         this.customerCompanyName = customerCompanyName;
         this.customerRegistrationNumber = customerRegistrationNumber;
         this.workAddress = workAddress;
-        this.scheduledAt = scheduledAt;
+        this.scheduledDate = scheduledDate;
         this.vatType = vatType;
         this.supplyAmount = supplyAmount;
         this.vatAmount = vatAmount;

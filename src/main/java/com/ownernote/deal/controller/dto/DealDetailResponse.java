@@ -12,7 +12,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * 생략 가능한 필드: workScheduledAt, paymentDueDate, workConfirmedAt, workCompletedAt,
+ * 생략 가능한 필드: workScheduledDate, paymentDueDate, workConfirmedAt, workCompletedAt,
  * invoiceAction, fullyPaidAt, invoiceId, invoice
  * sendRequestedAt은 첫 견적 발송 요청 시각입니다.
  */
@@ -21,7 +21,7 @@ public record DealDetailResponse(
         String dealId,
         String name,
         DealStatus status,
-        OffsetDateTime workScheduledAt,
+        LocalDate workScheduledDate,
         LocalDate paymentDueDate,
         Long receivedAmount,
         Long remainingAmount,
