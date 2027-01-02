@@ -1,0 +1,40 @@
+services:
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE}
+    container_name: swyp-app-${SLOT:?Set SLOT}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HOST_PORT:?Set HOST_PORT}:${APP_PORT:?Set APP_PORT}"
+    env_file:
+      - path: ./app.env
+        required: false
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_REMOTEIPHEADER: X-Real-IP
+      OWNERNOTE_AUTH_KAKAO_APP_ID: "1720564"
+      OWNERNOTE_AUTH_APPLE_CLIENT_ID: com.swyp.workand
+    secrets:
+      - source: mysql-password
+        target: spring.datasource.password
+      - source: apple-client-secret
+        target: ownernote.auth.apple.client-secret
+    networks:
+      - swyp-net
+    mem_limit: 2g
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "3"
+
+secrets:
+  mysql-password:
+    file: ./secrets/spring.datasource.password
+  apple-client-secret:
+    file: ./secrets/ownernote.auth.apple.client-secret.v2
+
+networks:
+  swyp-net:
+    external: true

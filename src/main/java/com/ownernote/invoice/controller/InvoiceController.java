@@ -1,6 +1,6 @@
 package com.ownernote.invoice.controller;
 
-import com.ownernote.auth.mock.LoginMember;
+import com.ownernote.auth.controller.LoginMember;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
 import com.ownernote.invoice.controller.dto.InvoicePreviewRequest;
 import com.ownernote.invoice.controller.dto.InvoicePreviewResponse;

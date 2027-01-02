@@ -36,6 +36,7 @@ dependencies {
     // 웹 MVC 및 입력 검증
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
 
     // 모니터링 및 헬스 체크
     implementation 'org.springframework.boot:spring-boot-starter-actuator'

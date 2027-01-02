@@ -1,5 +1,6 @@
 package com.ownernote.invoice.controller;
 
+import com.ownernote.auth.service.SessionTokenService;
 import com.ownernote.business.domain.BankCode;
 import com.ownernote.business.domain.Business;
 import com.ownernote.business.repository.BusinessRepository;
@@ -14,6 +15,9 @@ import com.ownernote.global.domain.Money;
 import com.ownernote.global.domain.VatType;
 import com.ownernote.invoice.domain.Invoice;
 import com.ownernote.invoice.repository.InvoiceRepository;
+import com.ownernote.member.domain.Member;
+import com.ownernote.member.domain.OAuthProvider;
+import com.ownernote.member.repository.MemberRepository;
 import com.ownernote.payment.domain.Payment;
 import com.ownernote.payment.domain.PaymentMethod;
 import com.ownernote.payment.repository.PaymentRepository;
@@ -21,6 +25,7 @@ import com.ownernote.support.DealFixture;
 import com.ownernote.support.EstimateFixture;
 import com.ownernote.support.InvoiceFixture;
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -77,6 +82,23 @@ class InvoiceIntegrationTest {
     @Autowired
     private InvoiceRepository invoiceRepository;
 
+    @Autowired
+    private MemberRepository memberRepository;
+
+    @Autowired
+    private SessionTokenService sessionTokenService;
+
+    private Long memberId;
+    private Long otherMemberId;
+    private String authorization;
+
+    @BeforeEach
+    void issueLoginToken() {
+        memberId = memberRepository.save(Member.create(OAuthProvider.KAKAO, "invoice-member", null, null)).getMemberId();
+        otherMemberId = memberRepository.save(Member.create(OAuthProvider.KAKAO, "invoice-other", null, null)).getMemberId();
+        authorization = "Bearer " + sessionTokenService.issue(memberId).accessToken();
+    }
+
     @Nested
     @DisplayName("청구서 작성 데이터 조회 (GET /api/v1/deals/{dealId}/invoice-context)")
     class GetInvoiceContext {
@@ -94,7 +116,7 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환하고 dealId 오류를 알려준다")
         void rejectsNonNumericDealId() throws Exception {
-            mockMvc.perform(get(PATH, "abc").header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, "abc").header(AUTHORIZATION, authorization))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                     .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
@@ -103,12 +125,12 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환한다")
         void returnsNotFoundForMissingOrOthersDeal() throws Exception {
-            Long othersDealId = saveDeal(saveBusiness(2L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long othersDealId = saveDeal(saveBusiness(otherMemberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
 
-            mockMvc.perform(get(PATH, 999_999L).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, 999_999L).header(AUTHORIZATION, authorization))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
-            mockMvc.perform(get(PATH, othersDealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, othersDealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
         }
@@ -116,10 +138,10 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("작업 완료 거래는 거래·견적·입금 내역과 남은 돈을 평평한 응답으로 반환한다")
         void returnsInvoiceContext() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
             savePayment(dealId, 50_000, LocalDate.of(2026, 12, 27), PaymentMethod.BANK_TRANSFER);
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk())
                     .andExpect(header().string(CACHE_CONTROL, "no-store"))
                     .andExpect(jsonPath("$.dealId").value(dealId.toString()))
@@ -145,11 +167,11 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("입금은 입금일 순서로 보여주고 계약금을 먼저 채운 금액을 입금마다 계산한다")
         void listsPaymentsInOrderWithDepositCoveredAmounts() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.PAYMENT_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.PAYMENT_COMPLETED, 160_000, 50_000);
             savePayment(dealId, 130_000, LocalDate.of(2026, 12, 28), PaymentMethod.CARD);
             savePayment(dealId, 30_000, LocalDate.of(2026, 12, 27), PaymentMethod.BANK_TRANSFER);
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.payments[0].amount").value(30_000))
                     .andExpect(jsonPath("$.payments[0].depositCoveredAmount").value(30_000))
@@ -163,9 +185,9 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("입금이 없으면 입금 내역은 빈 배열이고 남은 돈은 견적 합계다")
         void returnsEmptyPaymentsWithoutPayments() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.payments").isEmpty())
                     .andExpect(jsonPath("$.receivedAmount").value(0))
@@ -175,12 +197,12 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("사업자 고객은 상호명을 함께 반환하고 입금 예정일이 없으면 생략한다")
         void returnsCompanyNameAndOmitsPaymentDueDate() throws Exception {
-            Deal deal = dealRepository.save(DealFixture.deal(saveBusiness(1L), "사무실 청소", DealStatus.WORK_COMPLETED, null, null));
+            Deal deal = dealRepository.save(DealFixture.deal(saveBusiness(memberId), "사무실 청소", DealStatus.WORK_COMPLETED, null, null));
             Estimate estimate = EstimateFixture.acceptedEstimate(deal.getDealId(), "박대표", 100_000, 0, ACCEPTED_AT);
             ReflectionTestUtils.setField(estimate, "customerCompanyName", "맑은 상사");
             estimateRepository.save(estimate);
 
-            mockMvc.perform(get(PATH, deal.getDealId()).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, deal.getDealId()).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.customerName").value("박대표"))
                     .andExpect(jsonPath("$.customerCompanyName").value("맑은 상사"))
@@ -190,10 +212,10 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("수정으로 취소된 견적서는 쓰지 않고 유효한 견적서 기준으로 반환한다")
         void ignoresCanceledEstimate() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
             estimateRepository.save(EstimateFixture.canceledEstimate(dealId, "옛 고객", 999_000));
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.customerName").value("김고객"))
                     .andExpect(jsonPath("$.estimateTotalAmount").value(160_000));
@@ -204,7 +226,7 @@ class InvoiceIntegrationTest {
         void returns404WhenNoValidEstimate() throws Exception {
             Long dealId = saveDealWithoutEstimate(DealStatus.WORK_COMPLETED);
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
         }
@@ -212,10 +234,10 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("청구서 없이 입금 완료가 된 거래도 추가 청구를 위해 조회할 수 있다")
         void allowsPaymentCompletedWithoutInvoice() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.PAYMENT_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.PAYMENT_COMPLETED, 160_000, 50_000);
             savePayment(dealId, 160_000, LocalDate.of(2026, 12, 27), PaymentMethod.CASH);
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.receivedAmount").value(160_000))
                     .andExpect(jsonPath("$.remainingAmount").value(0));
@@ -225,9 +247,9 @@ class InvoiceIntegrationTest {
         @EnumSource(value = DealStatus.class, names = {"ESTIMATE_SENT", "ESTIMATE_VIEWED", "ESTIMATE_CONFIRMED", "WORK_IN_PROGRESS"})
         @DisplayName("작업을 완료하기 전 거래는 409 INVALID_DEAL_STATUS를 반환한다")
         void rejectsBeforeWorkCompleted(DealStatus status) throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), status, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), status, 160_000, 50_000);
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"))
                     .andExpect(jsonPath("$.error.retryable").value(false));
@@ -236,9 +258,9 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("청구서를 건너뛴 청구/입금대기 거래는 409 INVALID_DEAL_STATUS를 반환한다")
         void rejectsSkippedPaymentPending() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.PAYMENT_PENDING, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.PAYMENT_PENDING, 160_000, 50_000);
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
         }
@@ -246,10 +268,10 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("청구서를 건너뛰고 입금 완료가 된 거래도 409 INVALID_DEAL_STATUS를 반환한다")
         void rejectsSkippedAndPaid() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.PAYMENT_PENDING, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.PAYMENT_PENDING, 160_000, 50_000);
             dealRepository.findById(dealId).orElseThrow().completePayment(COMPLETED_AT);
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
         }
@@ -257,12 +279,12 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("청구서를 이미 보낸 거래는 409 INVOICE_ALREADY_ISSUED를 반환한다")
         void rejectsAlreadyIssued() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
             Deal deal = dealRepository.findById(dealId).orElseThrow();
             deal.sendInvoice(COMPLETED_AT, new Money(1));
             invoiceRepository.save(InvoiceFixture.invoice(dealId));
 
-            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("INVOICE_ALREADY_ISSUED"));
         }
@@ -285,7 +307,7 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환하고 dealId 오류를 알려준다")
         void rejectsNonNumericDealId() throws Exception {
-            mockMvc.perform(post(PATH, "abc").header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(post(PATH, "abc").header(AUTHORIZATION, authorization))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                     .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
@@ -294,12 +316,12 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환하고 다른 회원의 거래는 바꾸지 않는다")
         void returnsNotFoundForMissingOrOthersDeal() throws Exception {
-            Long othersDealId = saveDeal(saveBusiness(2L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long othersDealId = saveDeal(saveBusiness(otherMemberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
 
-            mockMvc.perform(post(PATH, 999_999L).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(post(PATH, 999_999L).header(AUTHORIZATION, authorization))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
-            mockMvc.perform(post(PATH, othersDealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(post(PATH, othersDealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
 
@@ -311,9 +333,9 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("작업 완료 거래는 본문 없이 청구/입금대기로 바꾸고 건너뜀으로 기록한다")
         void skipsInvoiceOfWorkCompletedDeal() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
 
-            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk())
                     .andExpect(header().string(CACHE_CONTROL, "no-store"))
                     .andExpect(jsonPath("$.dealId").value(dealId.toString()))
@@ -330,12 +352,12 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("건너뛴 거래는 청구서 작성 데이터를 더 이상 조회할 수 없다")
         void blocksInvoiceContextAfterSkip() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
 
-            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk());
 
-            mockMvc.perform(get("/api/v1/deals/{dealId}/invoice-context", dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(get("/api/v1/deals/{dealId}/invoice-context", dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
         }
@@ -344,10 +366,10 @@ class InvoiceIntegrationTest {
         @EnumSource(value = DealStatus.class, names = {"WORK_COMPLETED"}, mode = EnumSource.Mode.EXCLUDE)
         @DisplayName("작업 완료가 아닌 거래는 409 INVALID_DEAL_STATUS를 반환하고 거래를 바꾸지 않는다")
         void rejectsNonWorkCompletedDeal(DealStatus status) throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), status, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), status, 160_000, 50_000);
             boolean skippedBefore = dealRepository.findById(dealId).orElseThrow().isInvoiceSkipped();
 
-            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"))
                     .andExpect(jsonPath("$.error.retryable").value(false));
@@ -360,11 +382,11 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("이미 건너뛴 거래를 다시 건너뛰면 409 INVALID_DEAL_STATUS를 반환한다")
         void rejectsSkippingTwice() throws Exception {
-            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+            Long dealId = saveDeal(saveBusiness(memberId), DealStatus.WORK_COMPLETED, 160_000, 50_000);
 
-            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isOk());
-            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, authorization))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
         }
@@ -727,7 +749,7 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환하고 다른 회원의 거래는 바꾸지 않는다")
         void returnsNotFoundForMissingOrOthersDeal() throws Exception {
-            Long othersDealId = saveDealWithEstimate(2L, DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            Long othersDealId = saveDealWithEstimate(otherMemberId, DealStatus.WORK_COMPLETED, 800_000, 0, null);
             String body = additionBody(VatType.NOT_APPLICABLE, 10_000, "");
 
             mockMvc.perform(send(999_999L, body))
@@ -943,7 +965,7 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("사업자 고객이면 상호명을 함께 내려주고 사업장 정보가 비어 있으면 그 값은 생략한다")
         void includesCustomerCompanyAndOmitsEmptyBusinessFields() throws Exception {
-            Long businessId = saveBusiness(1L);
+            Long businessId = saveBusiness(memberId);
             Long dealId = dealRepository.save(DealFixture.deal(
                     businessId, "에어컨 청소", DealStatus.WORK_COMPLETED, null, null, COMPLETED_AT)).getDealId();
             Estimate estimate = EstimateFixture.estimateWithItems(dealId, "김고객", 0, estimateItem("품목", 10_000));
@@ -1098,7 +1120,7 @@ class InvoiceIntegrationTest {
         @Test
         @DisplayName("다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환한다")
         void returns404ForOthersDeal() throws Exception {
-            Long othersDealId = saveDeal(saveBusiness(2L), DealStatus.WORK_COMPLETED, 160_000, 0);
+            Long othersDealId = saveDeal(saveBusiness(otherMemberId), DealStatus.WORK_COMPLETED, 160_000, 0);
 
             mockMvc.perform(preview(othersDealId, "{\"adjustments\": []}"))
                     .andExpect(status().isNotFound())
@@ -1116,7 +1138,7 @@ class InvoiceIntegrationTest {
 
         /** 에어컨 청소(부가세 별도 10만 원)와 출장비(부가세 해당 없음 5만 원)가 있는 견적서의 거래를 만든다. 합계는 16만 원이다. */
         private Long saveDealWithTwoItems(DealStatus status, LocalDate paymentDueDate, long depositAmount) {
-            Business business = Business.create(1L);
+            Business business = Business.create(memberId);
             ReflectionTestUtils.setField(business, "businessName", "깔끔클린");
             ReflectionTestUtils.setField(business, "representativeName", "박사장");
             ReflectionTestUtils.setField(business, "phone", "010-1234-5678");
@@ -1148,7 +1170,7 @@ class InvoiceIntegrationTest {
 
     private MockHttpServletRequestBuilder postJson(String path, Object dealId, String body) {
         return post(path, dealId)
-                .header(AUTHORIZATION, "Bearer mock-1")
+                .header(AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body);
     }
@@ -1174,12 +1196,12 @@ class InvoiceIntegrationTest {
     }
 
     private Long saveDealWithoutEstimate(DealStatus status) {
-        Deal deal = dealRepository.save(DealFixture.deal(saveBusiness(1L), "에어컨 청소", status, null, null, COMPLETED_AT));
+        Deal deal = dealRepository.save(DealFixture.deal(saveBusiness(memberId), "에어컨 청소", status, null, null, COMPLETED_AT));
         return deal.getDealId();
     }
 
     private Long saveDealWithEstimate(DealStatus status, long supplyAmount, long vatAmount, LocalDate paymentDueDate) {
-        return saveDealWithEstimate(1L, status, supplyAmount, vatAmount, paymentDueDate);
+        return saveDealWithEstimate(memberId, status, supplyAmount, vatAmount, paymentDueDate);
     }
 
     private Long saveDealWithEstimate(

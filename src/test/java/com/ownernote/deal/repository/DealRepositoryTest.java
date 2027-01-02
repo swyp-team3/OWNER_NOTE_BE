@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -51,6 +52,18 @@ class DealRepositoryTest {
     void setUp() {
         businessId = businessRepository.save(Business.create(MEMBER_ID)).getBusinessId();
         otherBusinessId = businessRepository.save(Business.create(OTHER_MEMBER_ID)).getBusinessId();
+    }
+
+    @Test
+    @DisplayName("페이지에 자기 사업장의 거래만 조회한다")
+    void scopesPageToMember() {
+        Deal mine = dealRepository.save(DealFixture.deal(businessId, DealStatus.ESTIMATE_SENT, null, null));
+        dealRepository.save(DealFixture.deal(otherBusinessId, DealStatus.ESTIMATE_SENT, null, null));
+
+        var page = dealRepository.findAllByMemberId(MEMBER_ID, PageRequest.of(0, 1));
+        assertThat(page.getTotalElements()).isOne();
+        assertThat(page.getContent()).extracting(Deal::getDealId).containsExactly(mine.getDealId());
+        assertThat(dealRepository.findAllByMemberId(3L, PageRequest.of(0, 1))).isEmpty();
     }
 
     @Nested
