@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +40,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.CACHE_CONTROL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -803,6 +805,138 @@ class DealIntegrationTest {
                     .andExpect(jsonPath("$.status").value("WORK_IN_PROGRESS"));
 
             assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        }
+    }
+
+    @Nested
+    @DisplayName("작업 일정 변경 (PATCH /api/v1/deals/{dealId}/work-schedule)")
+    class ChangeWorkSchedule {
+
+        private static final String PATH = "/api/v1/deals/{dealId}/work-schedule";
+        private static final String BODY = "{\"workScheduledAt\": \"2026-12-28T14:00:00+09:00\"}";
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(patch(PATH, 1L).contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+
+        @Test
+        @DisplayName("일정이 없는 견적 확정 거래에 작업 예정 일시를 저장하고 한국 시간으로 반환한다")
+        void setsScheduleAndReturnsKoreanTime() throws Exception {
+            Long dealId = saveDealScheduledAt(saveBusiness(1L), "일정 없는 거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"workScheduledAt\": \"2026-12-28T05:00:00Z\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.workScheduledAt").value("2026-12-28T14:00:00+09:00"))
+                    .andExpect(jsonPath("$.estimateId").doesNotExist());
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getScheduledAt())
+                    .isEqualTo(LocalDateTime.of(2026, 12, 28, 14, 0));
+        }
+
+        @Test
+        @DisplayName("일정이 없는 작업 중 거래도 일정을 정하고 거래 상태는 유지한다")
+        void setsScheduleOfWorkInProgressDeal() throws Exception {
+            Long dealId = saveDealScheduledAt(saveBusiness(1L), "작업 중 거래", DealStatus.WORK_IN_PROGRESS, null);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isOk());
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getScheduledAt()).isEqualTo(LocalDateTime.of(2026, 12, 28, 14, 0));
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        }
+
+        @Test
+        @DisplayName("이미 일정이 있는 거래는 409 WORK_SCHEDULE_ALREADY_SET을 반환하고 기존 일정을 유지한다")
+        void rejectsDealWithSchedule() throws Exception {
+            LocalDateTime before = LocalDateTime.of(2026, 12, 20, 9, 0);
+            Long dealId = saveDealScheduledAt(saveBusiness(1L), "일정 있는 거래", DealStatus.ESTIMATE_CONFIRMED, before);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("WORK_SCHEDULE_ALREADY_SET"))
+                    .andExpect(jsonPath("$.error.message").value("이미 작업 일정이 있어요. 한 번 정한 일정은 바꿀 수 없어요."));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getScheduledAt()).isEqualTo(before);
+        }
+
+        @Test
+        @DisplayName("견적서는 고객에게 제시한 당시 내용 그대로 두고 바꾸지 않는다")
+        void doesNotChangeEstimate() throws Exception {
+            Long dealId = saveDealScheduledAt(saveBusiness(1L), "거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isOk());
+
+            assertThat(estimateRepository.findAll())
+                    .filteredOn(estimate -> estimate.getDealId().equals(dealId))
+                    .singleElement()
+                    .satisfies(estimate -> assertThat(estimate.getScheduledAt()).isNull());
+        }
+
+        @Test
+        @DisplayName("작업 예정 일시가 없거나 null이면 400 VALIDATION_FAILED와 REQUIRED 오류를 반환한다")
+        void rejectsMissingWorkScheduledAt() throws Exception {
+            Long dealId = saveDealScheduledAt(saveBusiness(1L), "거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            for (String body : new String[] {"{}", "{\"workScheduledAt\": null}"}) {
+                mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                                .contentType(MediaType.APPLICATION_JSON).content(body))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                        .andExpect(jsonPath("$.error.details[0].field").value("workScheduledAt"))
+                        .andExpect(jsonPath("$.error.details[0].code").value("REQUIRED"));
+            }
+        }
+
+        @Test
+        @DisplayName("견적 확정이나 작업 중이 아닌 거래는 409 INVALID_DEAL_STATUS를 반환하고 일정을 바꾸지 않는다")
+        void rejectsOtherStatuses() throws Exception {
+            LocalDateTime before = LocalDateTime.of(2026, 12, 20, 9, 0);
+            Long dealId = saveDealScheduledAt(saveBusiness(1L), "작업 완료 거래", DealStatus.WORK_COMPLETED, before);
+
+            mockMvc.perform(patch(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getScheduledAt()).isEqualTo(before);
+        }
+
+        @Test
+        @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환한다")
+        void returnsNotFoundForMissingOrOthersDeal() throws Exception {
+            Long othersDealId = saveDealScheduledAt(saveBusiness(2L), "남의 거래", DealStatus.ESTIMATE_CONFIRMED, null);
+
+            mockMvc.perform(patch(PATH, othersDealId).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+            mockMvc.perform(patch(PATH, 999_999L).header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isNotFound());
+
+            assertThat(dealRepository.findById(othersDealId).orElseThrow().getScheduledAt()).isNull();
+        }
+
+        @Test
+        @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환한다")
+        void rejectsNonNumericDealId() throws Exception {
+            mockMvc.perform(patch(PATH, "abc").header(AUTHORIZATION, "Bearer mock-1")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
         }
     }
 

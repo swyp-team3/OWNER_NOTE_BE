@@ -8,7 +8,9 @@ import com.ownernote.deal.controller.dto.DealListItem;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
+import com.ownernote.deal.controller.dto.ChangeWorkScheduleRequest;
 import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
+import com.ownernote.deal.controller.dto.WorkScheduleResponse;
 import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.controller.dto.WorkCompletionInvoiceChoice;
 import com.ownernote.deal.domain.DealStatus;
@@ -177,6 +179,22 @@ class ApiContractTests {
                 .isEqualTo(OffsetDateTime.parse("2026-12-27T18:10:00+09:00").toInstant());
         assertThat(json.has("receivedAmount")).isFalse();
         assertThat(json.has("remainingAmount")).isFalse();
+    }
+
+    @Test
+    @DisplayName("작업 일정 변경은 작업 예정 일시만 주고받으며 응답에 견적서 ID를 보내지 않는다")
+    void changeWorkScheduleDoesNotTouchEstimate() throws IOException {
+        JsonNode request = example(DEAL_DETAIL_PATH + "/work-schedule", "patch", "requestBody", "example");
+        JsonNode response = example(DEAL_DETAIL_PATH + "/work-schedule", "patch", "responses/200", "example");
+
+        ChangeWorkScheduleRequest parsedRequest = mapper.treeToValue(request, ChangeWorkScheduleRequest.class);
+        WorkScheduleResponse parsedResponse = mapper.treeToValue(response, WorkScheduleResponse.class);
+
+        assertThat(parsedRequest.workScheduledAt().toInstant())
+                .isEqualTo(OffsetDateTime.parse("2026-12-28T14:00:00+09:00").toInstant());
+        assertThat(parsedResponse.dealId()).isEqualTo("301");
+        assertThat(parsedResponse.workScheduledAt().toInstant()).isEqualTo(parsedRequest.workScheduledAt().toInstant());
+        assertThat(response.has("estimateId")).isFalse();
     }
 
     @Test

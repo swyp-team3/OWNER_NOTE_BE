@@ -85,6 +85,18 @@ public class Deal extends BaseTimeEntity {
         transitionTo(DealStatus.ESTIMATE_CONFIRMED, changedAt);
     }
 
+    public void changeWorkSchedule(LocalDateTime scheduledAt) {
+        if (status != DealStatus.ESTIMATE_CONFIRMED && status != DealStatus.WORK_IN_PROGRESS) {
+            throw new BusinessException(
+                    DealErrorCode.INVALID_DEAL_STATUS,
+                    "작업 일정은 견적 확정 또는 작업 중 거래에서만 바꿀 수 있습니다. 현재 상태: %s".formatted(status));
+        }
+        if (this.scheduledAt != null) {
+            throw new BusinessException(DealErrorCode.WORK_SCHEDULE_ALREADY_SET, "이미 작업 일정이 있습니다. 한 번 정한 일정은 바꿀 수 없습니다.");
+        }
+        this.scheduledAt = scheduledAt;
+    }
+
     public void confirmWork(LocalDateTime confirmedAt) {
         transitionTo(DealStatus.WORK_IN_PROGRESS, confirmedAt);
         this.confirmedAt = confirmedAt;

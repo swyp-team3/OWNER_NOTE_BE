@@ -5224,7 +5224,7 @@
         ],
         "operationId": "changeWorkSchedule",
         "summary": "작업 일정 변경",
-        "description": "검토 · 로그인\n\n작업일이 없는 거래에 일정을 입력합니다. 견적서와 거래에 반영하고 수락 상태를 유지합니다.",
+        "description": "검토 · 로그인\n\n일정이 없는 거래에 작업 예정 일시를 정합니다. 견적 확정과 작업 중 거래에서만 할 수 있고, 한 번 정한 일정은 바꿀 수 없어 이미 일정이 있으면 409로 거절합니다. 견적서는 고객에게 제시한 당시 내용을 남기는 기록이므로 바꾸지 않고 거래의 작업 예정 일시만 바꿉니다. 거래 단계와 수락 상태는 그대로입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5251,7 +5251,6 @@
                     "summary": "성공 예시",
                     "value": {
                       "dealId": "301",
-                      "estimateId": "501",
                       "workScheduledAt": "2026-12-28T14:00:00+09:00"
                     }
                   }
@@ -5361,7 +5360,7 @@
             }
           },
           "409": {
-            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.",
+            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.\n\nWORK_SCHEDULE_ALREADY_SET · 이미 작업 일정이 있어요. 한 번 정한 일정은 바꿀 수 없어요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5383,6 +5382,18 @@
                         "code": "INVALID_DEAL_STATUS",
                         "message": "현재 거래 단계에서는 처리할 수 없어요.",
                         "requestId": "req_example_27_409",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  },
+                  "alreadySet": {
+                    "summary": "이미 작업 일정이 있는 거래",
+                    "value": {
+                      "error": {
+                        "code": "WORK_SCHEDULE_ALREADY_SET",
+                        "message": "이미 작업 일정이 있어요. 한 번 정한 일정은 바꿀 수 없어요.",
+                        "requestId": "req_example_work_schedule_already_set",
                         "retryable": false,
                         "details": []
                       }
@@ -12585,12 +12596,6 @@
             "pattern": "^\\S+$",
             "description": "거래 ID"
           },
-          "estimateId": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^\\S+$",
-            "description": "견적서 ID. 수정본이 생기면 바뀝니다."
-          },
           "workScheduledAt": {
             "type": "string",
             "format": "date-time",
@@ -12599,7 +12604,6 @@
         },
         "required": [
           "dealId",
-          "estimateId",
           "workScheduledAt"
         ]
       },

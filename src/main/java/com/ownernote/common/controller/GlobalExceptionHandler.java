@@ -13,6 +13,7 @@ import org.slf4j.MDC;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -49,6 +50,15 @@ public class GlobalExceptionHandler {
         return invalidField(exception.getParameterName(), FieldErrorCode.REQUIRED, exception);
     }
 
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidBody(MethodArgumentNotValidException exception) {
+        log.warn("[{}] {}", CommonErrorCode.VALIDATION_FAILED.code(), exception.getMessage());
+        List<FieldError> details = exception.getBindingResult().getFieldErrors().stream()
+                .map(error -> new FieldError(error.getField(), toFieldErrorCode(error.getCode())))
+                .toList();
+        return respond(CommonErrorCode.VALIDATION_FAILED, details);
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableJson(HttpMessageNotReadableException exception) {
         log.warn("[{}] {}", CommonErrorCode.INVALID_JSON.code(), exception.getMessage());
@@ -83,6 +93,15 @@ public class GlobalExceptionHandler {
         }
         log.error("[{}] 처리하지 못한 예외", CommonErrorCode.INTERNAL_ERROR.code(), exception);
         return respond(CommonErrorCode.INTERNAL_ERROR, List.of());
+    }
+
+    private FieldErrorCode toFieldErrorCode(String constraint) {
+        return switch (constraint == null ? "" : constraint) {
+            case "NotNull" -> FieldErrorCode.REQUIRED;
+            case "NotBlank", "NotEmpty" -> FieldErrorCode.BLANK;
+            case "Size", "Length" -> FieldErrorCode.MAX_LENGTH_EXCEEDED;
+            default -> FieldErrorCode.INVALID_VALUE;
+        };
     }
 
     private ResponseEntity<ErrorResponse> invalidField(String field, FieldErrorCode fieldErrorCode, Exception exception) {
