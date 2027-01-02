@@ -55,7 +55,7 @@ class EstimateAmountsTest {
     }
 
     @Test
-    @DisplayName("품목마다 부가세 유형이 다르면 유형별로 계산한 금액을 더한다")
+    @DisplayName("품목마다 부가세 유형이 다르면 각 유형으로 계산한 금액을 더한다")
     void calculatesMixedVatTypes() {
         EstimateAmounts amounts = EstimateAmounts.calculate(
                 List.of(
@@ -70,13 +70,17 @@ class EstimateAmountsTest {
     }
 
     @Test
-    @DisplayName("부가세 유형이 같은 품목은 금액을 모두 더한 뒤 세액을 한 번만 반올림한다")
-    void roundsVatOncePerVatType() {
-        // 품목마다 반올림하면 세액이 1 + 1 = 2원이 된다
-        EstimateAmounts amounts = EstimateAmounts.calculate(
+    @DisplayName("부가세는 품목마다 계산해 반올림한 뒤 더한다")
+    void roundsVatOfEachItem() {
+        // 별도: 세액 0.5원이 품목마다 1원이 된다. 모두 더한 뒤 반올림하면 1원이다.
+        EstimateAmounts exclusive = EstimateAmounts.calculate(
                 List.of(item("1", 5, VatType.EXCLUSIVE), item("1", 5, VatType.EXCLUSIVE)), DepositType.NONE, null);
+        // 포함: 공급가액 4.5...원이 품목마다 5원이 된다. 모두 더한 뒤 나누면 9원이다.
+        EstimateAmounts inclusive = EstimateAmounts.calculate(
+                List.of(item("1", 5, VatType.INCLUSIVE), item("1", 5, VatType.INCLUSIVE)), DepositType.NONE, null);
 
-        assertThat(amounts.vatAmount()).isEqualTo(new Money(1));
+        assertThat(exclusive).isEqualTo(new EstimateAmounts(new Money(10), new Money(2), new Money(12), Money.ZERO));
+        assertThat(inclusive).isEqualTo(new EstimateAmounts(new Money(10), Money.ZERO, new Money(10), Money.ZERO));
     }
 
     @ParameterizedTest
