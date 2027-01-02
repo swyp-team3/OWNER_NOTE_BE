@@ -3,6 +3,7 @@ package com.ownernote.deal.domain;
 import com.ownernote.common.exception.BusinessException;
 import com.ownernote.common.exception.ErrorCode;
 import com.ownernote.deal.exception.DealErrorCode;
+import com.ownernote.global.domain.Money;
 import com.ownernote.support.DealFixture;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
@@ -292,6 +293,47 @@ class DealTest {
             Deal deal = confirmedDeal();
 
             assertBusinessError(() -> deal.completeWork(NOW), DealErrorCode.INVALID_DEAL_STATUS);
+        }
+    }
+
+    @Nested
+    @DisplayName("받을 돈에 따른 작업 완료")
+    class CompleteWorkByRemainingAmount {
+
+        @Test
+        @DisplayName("받을 돈이 남아 있으면 작업 완료로 바꾸고 청구 처리는 하지 않는다")
+        void completesWorkWhenMoneyRemains() {
+            Deal deal = workInProgressDeal();
+
+            deal.completeWork(NOW.plusHours(1), new Money(110_000));
+
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+            assertThat(deal.getCompletedAt()).isEqualTo(NOW.plusHours(1));
+            assertThat(deal.getInvoiceAction()).isNull();
+        }
+
+        @Test
+        @DisplayName("받을 돈이 없으면 작업 완료 일시를 기록하고 바로 입금 완료로 바꾼다")
+        void completesPaymentWhenNothingRemains() {
+            Deal deal = workInProgressDeal();
+
+            deal.completeWork(NOW.plusHours(1), Money.ZERO);
+
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
+            assertThat(deal.getCompletedAt()).isEqualTo(NOW.plusHours(1));
+            assertThat(deal.getInvoiceAction()).isNull();
+        }
+
+        @Test
+        @DisplayName("작업 중이 아닌 거래는 받을 돈과 관계없이 작업 완료할 수 없고 상태를 바꾸지 않는다")
+        void rejectsDealNotInProgress() {
+            Deal deal = confirmedDeal();
+
+            assertBusinessError(() -> deal.completeWork(NOW, Money.ZERO), DealErrorCode.INVALID_DEAL_STATUS);
+            assertBusinessError(() -> deal.completeWork(NOW, new Money(1)), DealErrorCode.INVALID_DEAL_STATUS);
+
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.ESTIMATE_CONFIRMED);
+            assertThat(deal.getCompletedAt()).isNull();
         }
     }
 

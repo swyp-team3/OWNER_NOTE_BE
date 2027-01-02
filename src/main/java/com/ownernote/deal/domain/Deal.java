@@ -3,6 +3,7 @@ package com.ownernote.deal.domain;
 import com.ownernote.common.exception.BusinessException;
 import com.ownernote.deal.exception.DealErrorCode;
 import com.ownernote.global.domain.BaseTimeEntity;
+import com.ownernote.global.domain.Money;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -105,6 +106,17 @@ public class Deal extends BaseTimeEntity {
     public void completeWork(LocalDateTime completedAt) {
         transitionTo(DealStatus.WORK_COMPLETED, completedAt);
         this.completedAt = completedAt;
+    }
+
+    /**
+     * 받을 돈이 남아 있으면 작업 완료로, 남아 있지 않으면 바로 입금 완료로 바꾼다.
+     */
+    public void completeWork(LocalDateTime completedAt, Money remainingAmount) {
+        if (remainingAmount.isPositive()) {
+            completeWork(completedAt);
+            return;
+        }
+        completeWorkWithFullPayment(completedAt);
     }
 
     public void completeWorkWithFullPayment(LocalDateTime completedAt) {

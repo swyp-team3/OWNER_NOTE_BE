@@ -2,6 +2,7 @@ package com.ownernote.deal.controller;
 
 import com.ownernote.auth.mock.LoginMember;
 import com.ownernote.deal.controller.dto.ChangeWorkScheduleRequest;
+import com.ownernote.deal.controller.dto.CompleteWorkResponse;
 import com.ownernote.deal.controller.dto.ConfirmWorkResponse;
 import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
@@ -61,6 +62,11 @@ public class DealController {
     @PostMapping("/{dealId}/work/confirm")
     public ConfirmWorkResponse confirmWork(@LoginMember Long memberId, @PathVariable Long dealId) {
         return dealCommandService.confirmWork(memberId, dealId);
+    }
+
+    @PostMapping("/{dealId}/work/complete")
+    public CompleteWorkResponse completeWork(@LoginMember Long memberId, @PathVariable Long dealId) {
+        return dealCommandService.completeWork(memberId, dealId);
     }
 
     @PatchMapping("/{dealId}/work-schedule")

@@ -184,6 +184,17 @@ public class Estimate extends BaseTimeEntity {
         addItems(items);
     }
 
+    /**
+     * 남은 돈 = 견적서 합계 + 추가 금액 − 차감 금액 − 이미 받은 돈. 조정 금액은 추가를 더하고 차감을 뺀 값이다.
+     */
+    public static Money remainingAmount(Money totalAmount, Money adjustmentAmount, Money receivedAmount) {
+        return totalAmount.plus(adjustmentAmount).minus(receivedAmount);
+    }
+
+    public Money remainingAmount(Money adjustmentAmount, Money receivedAmount) {
+        return remainingAmount(totalAmount, adjustmentAmount, receivedAmount);
+    }
+
     public List<EstimateItem> getItems() {
         return Collections.unmodifiableList(items);
     }

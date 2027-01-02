@@ -16,6 +16,7 @@ import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.repository.DealRepository;
 import com.ownernote.deal.repository.WorkCompletedUnpaidDealRow;
+import com.ownernote.estimate.domain.Estimate;
 import com.ownernote.estimate.domain.EstimateStatus;
 import com.ownernote.global.domain.Money;
 import com.ownernote.invoice.repository.InvoiceAdjustmentRow;
@@ -93,9 +94,10 @@ public class DealQueryService {
         List<WorkCompletedUnpaidDealListItem> items = rows.stream()
                 .map(row -> WorkCompletedUnpaidDealListItem.of(
                         row,
-                        row.getTotalAmount()
-                                .plus(adjustmentAmounts.getOrDefault(row.getDealId(), Money.ZERO))
-                                .minus(receivedAmounts.getOrDefault(row.getDealId(), Money.ZERO)),
+                        Estimate.remainingAmount(
+                                row.getTotalAmount(),
+                                adjustmentAmounts.getOrDefault(row.getDealId(), Money.ZERO),
+                                receivedAmounts.getOrDefault(row.getDealId(), Money.ZERO)),
                         today))
                 .toList();
 
