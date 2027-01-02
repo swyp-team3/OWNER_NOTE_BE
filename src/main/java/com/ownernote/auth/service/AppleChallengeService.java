@@ -4,7 +4,6 @@ import com.ownernote.auth.controller.dto.AppleChallenge;
 import com.ownernote.auth.domain.AppleLoginChallenge;
 import com.ownernote.auth.repository.AppleLoginChallengeRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,7 +11,6 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Service
-@Profile("!local")
 @RequiredArgsConstructor
 public class AppleChallengeService {
 

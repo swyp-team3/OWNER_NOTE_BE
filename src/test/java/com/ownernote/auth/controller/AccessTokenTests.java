@@ -48,7 +48,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:access-token")
+@SpringBootTest(properties = {
+        "spring.profiles.active=prod,local,local-mock",
+        "spring.datasource.url=jdbc:h2:mem:access-token",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
 @Transactional
 class AccessTokenTests {
 
@@ -161,7 +165,7 @@ class AccessTokenTests {
     }
 
     @Test
-    @DisplayName("거래 목록과 홈 요약은 임시 토큰이나 요청 파라미터만으로 조회할 수 없다")
+    @DisplayName("개발 서버 프로필에서는 로컬 임시 인증을 함께 설정해도 거래 목록에 사용할 수 없다")
     void rejectsMockAuthenticationForDealLists() throws Exception {
         for (String path : List.of("", "/summary", "/estimate-confirmed", "/work-in-progress", "/work-completed-unpaid")) {
             String url = "/api/v1/deals" + path;

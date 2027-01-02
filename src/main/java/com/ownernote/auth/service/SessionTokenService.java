@@ -9,7 +9,6 @@ import com.ownernote.auth.repository.UsedRefreshTokenRepository;
 import com.ownernote.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.MDC;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,7 +24,6 @@ import java.util.HexFormat;
 import java.util.Optional;
 
 @Service
-@Profile("!local")
 @RequiredArgsConstructor
 public class SessionTokenService {
 

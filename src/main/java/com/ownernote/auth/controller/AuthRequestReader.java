@@ -6,7 +6,6 @@ import com.ownernote.common.controller.dto.FieldError;
 import com.ownernote.common.controller.dto.FieldErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -21,7 +20,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Component
-@Profile("!local")
 @RequiredArgsConstructor
 class AuthRequestReader {
 

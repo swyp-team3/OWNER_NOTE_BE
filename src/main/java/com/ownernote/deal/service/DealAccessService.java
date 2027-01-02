@@ -5,11 +5,9 @@ import com.ownernote.auth.service.AuthException;
 import com.ownernote.deal.domain.Deal;
 import com.ownernote.deal.repository.DealRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 @Service
-@Profile("!local")
 @RequiredArgsConstructor
 public class DealAccessService {
 

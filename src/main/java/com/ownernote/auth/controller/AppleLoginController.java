@@ -8,7 +8,6 @@ import com.ownernote.auth.service.AppleLoginService;
 import com.ownernote.common.controller.dto.FieldErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,7 +19,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/auth/social/apple")
-@Profile("!local")
 @RequiredArgsConstructor
 public class AppleLoginController {
 

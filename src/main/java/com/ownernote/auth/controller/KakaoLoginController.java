@@ -5,14 +5,12 @@ import com.ownernote.auth.controller.dto.SocialLoginResult;
 import com.ownernote.auth.service.KakaoLoginService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile("!local")
 @RequiredArgsConstructor
 public class KakaoLoginController {
 

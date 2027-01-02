@@ -7,7 +7,6 @@ import com.ownernote.member.domain.OAuthProvider;
 import com.ownernote.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.MDC;
-import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -15,7 +14,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static com.ownernote.member.controller.dto.Member.from;
 
 @Service
-@Profile("!local")
 @RequiredArgsConstructor
 public class SocialLoginService {
 

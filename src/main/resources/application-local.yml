@@ -7,8 +7,3 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
-
-ownernote:
-  auth:
-    mock:
-      enabled: true

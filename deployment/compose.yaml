@@ -9,6 +9,7 @@ services:
       - path: ./app.env
         required: false
     environment:
+      SPRING_PROFILES_ACTIVE: prod
       OWNERNOTE_AUTH_KAKAO_APP_ID: "1720564"
       OWNERNOTE_AUTH_APPLE_CLIENT_ID: com.swyp.workandpay
     secrets:

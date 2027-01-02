@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -18,7 +17,6 @@ import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 
 @Component
-@Profile("!local")
 public class KakaoClient {
 
     private static final String BASE_URL = "https://kapi.kakao.com";
