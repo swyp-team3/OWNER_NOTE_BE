@@ -15,14 +15,22 @@ import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.estimate.controller.dto.CreateDealRequest;
 import com.ownernote.estimate.controller.dto.EstimateParseResult;
 import com.ownernote.estimate.controller.dto.SharedDocumentResponse;
-import com.ownernote.invoice.controller.dto.InvoiceAction;
+import com.ownernote.invoice.controller.dto.InvoiceContextPayment;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
+import com.ownernote.invoice.controller.dto.AdjustmentType;
+import com.ownernote.invoice.controller.dto.InvoicePreviewItem;
 import com.ownernote.invoice.controller.dto.InvoicePreviewResponse;
+import com.ownernote.invoice.controller.dto.InvoiceResponse;
 import com.ownernote.invoice.controller.dto.SendInvoiceResponse;
+import com.ownernote.invoice.controller.dto.SkipInvoiceResponse;
+import com.ownernote.deal.controller.dto.WorkProgressResponse;
 import com.ownernote.payment.controller.dto.ChangePaymentDueDateRequest;
+import com.ownernote.payment.controller.dto.PaymentChangeResponse;
 import com.ownernote.payment.controller.dto.SettlementListResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,6 +39,7 @@ import java.io.InputStream;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,6 +47,7 @@ class ApiContractTests {
     private static final String DEALS_PATH = "/api/v1/deals";
     private static final String DEAL_DETAIL_PATH = DEALS_PATH + "/{dealId}";
     private static final String COMPLETE_WORK_PATH = DEAL_DETAIL_PATH + "/work/complete";
+    private static final String SKIP_INVOICE_PATH = DEAL_DETAIL_PATH + "/invoice/skip";
 
     private final JsonMapper mapper = JsonMapper.builder().build();
 
@@ -106,13 +116,13 @@ class ApiContractTests {
 
     @Test
     @DisplayName("작업 완료는 요청 본문을 받지 않고 응답에 청구 처리 결과를 싣지 않는다")
-    void completeWorkHasNoRequestBodyAndNoInvoiceAction() throws IOException {
+    void completeWorkHasNoRequestBodyAndNoInvoiceSkipped() throws IOException {
         JsonNode operation = specification().path("paths").path(COMPLETE_WORK_PATH).path("post");
 
         assertThat(operation.has("requestBody")).isFalse();
         assertThat(specification().path("components").path("schemas").has("CompleteWorkRequest")).isFalse();
         assertThat(specification().path("components").path("schemas").path("CompleteWorkResponse")
-                .path("properties").has("invoiceAction")).isFalse();
+                .path("properties").has("invoiceSkipped")).isFalse();
     }
 
     @Test
@@ -299,18 +309,133 @@ class ApiContractTests {
         InvoiceContextResponse prepaid = mapper.treeToValue(context, InvoiceContextResponse.class);
         assertThat(prepaid.receivedAmount()).isEqualTo(160_000L);
         assertThat(prepaid.remainingAmount()).isZero();
+        assertThat(serialize(prepaid)).isEqualTo(context);
 
         JsonNode preview = example(DEAL_DETAIL_PATH + "/invoice/preview", "post", "responses/200", "additionalCharge");
         InvoicePreviewResponse estimate = mapper.treeToValue(preview, InvoicePreviewResponse.class);
         assertThat(estimate.invoiceAmount()).isEqualTo(10_000L);
+        assertThat(serialize(estimate)).isEqualTo(preview);
 
         JsonNode sent = example(DEAL_DETAIL_PATH + "/invoice", "post", "responses/200", "additionalCharge");
         SendInvoiceResponse issued = mapper.treeToValue(sent, SendInvoiceResponse.class);
         assertThat(issued.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
-        assertThat(issued.invoiceAction()).isEqualTo(InvoiceAction.SENT);
+        assertThat(issued.invoice()).isNotNull();
         assertThat(issued.invoice().receivedAmountAtIssue()).isEqualTo(prepaid.receivedAmount());
         assertThat(issued.invoice().remainingAmount()).isEqualTo(estimate.invoiceAmount());
         assertThat(issued.invoice().payments().getFirst().amount()).isEqualTo(160_000L);
+    }
+
+    @Test
+    @DisplayName("청구서 미리보기 응답 예시는 품목 금액과 합계가 맞고 DTO와 같은 모양이다")
+    void invoicePreviewExamplesAreConsistent() throws IOException {
+        for (String name : new String[]{"example", "additionalCharge"}) {
+            JsonNode json = example(DEAL_DETAIL_PATH + "/invoice/preview", "post", "responses/200", name);
+            InvoicePreviewResponse preview = mapper.treeToValue(json, InvoicePreviewResponse.class);
+
+            assertThat(serialize(preview)).isEqualTo(json);
+            assertThat(preview.totalAmount()).isEqualTo(preview.supplyAmount() + preview.vatAmount());
+            assertThat(preview.invoiceAmount()).isEqualTo(preview.totalAmount() - preview.receivedAmount());
+            assertThat(preview.items().stream()
+                    .mapToLong(item -> item.adjustmentType() == AdjustmentType.DEDUCTION ? -item.supplyAmount() : item.supplyAmount())
+                    .sum())
+                    .isEqualTo(preview.supplyAmount());
+            assertThat(preview.items().stream()
+                    .filter(item -> item.adjustmentType() == AdjustmentType.DEDUCTION)
+                    .mapToLong(item -> item.supplyAmount() + item.vatAmount())
+                    .sum())
+                    .isEqualTo(preview.deductionAmount());
+        }
+    }
+
+    @Test
+    @DisplayName("청구서 작성 데이터의 입금 내역은 받은 돈과 맞고 계약금 충당액이 입금액을 넘지 않는다")
+    void invoiceContextPaymentsMatchReceivedAmount() throws IOException {
+        for (String name : new String[]{"example", "prepaid"}) {
+            JsonNode json = example(DEAL_DETAIL_PATH + "/invoice-context", "get", "responses/200", name);
+            InvoiceContextResponse context = mapper.treeToValue(json, InvoiceContextResponse.class);
+
+            assertThat(serialize(context)).isEqualTo(json);
+            assertThat(context.payments().stream().mapToLong(InvoiceContextPayment::amount).sum())
+                    .isEqualTo(context.receivedAmount());
+            assertThat(context.payments()).allSatisfy(payment ->
+                    assertThat(payment.depositCoveredAmount()).isLessThanOrEqualTo(payment.amount()));
+        }
+    }
+
+    @Test
+    @DisplayName("청구 건너뜀 여부는 청구서 처리 enum 없이 필수 boolean으로 내려주고 청구서 발송 응답에는 싣지 않는다")
+    void exposeInvoiceSkippedAsRequiredBoolean() throws IOException {
+        JsonNode schemas = specification().path("components").path("schemas");
+
+        assertThat(schemas.has("InvoiceAction")).isFalse();
+        for (String name : List.of("DealDetailResponse", "WorkProgressResponse", "PaymentChangeResponse", "SettlementListItem")) {
+            JsonNode schema = schemas.path(name);
+            assertThat(schema.path("properties").path("invoiceSkipped").path("type").asString()).isEqualTo("boolean");
+            assertThat(schema.path("properties").has("invoiceAction")).isFalse();
+            assertThat(schema.path("required")).extracting(JsonNode::asString).contains("invoiceSkipped");
+        }
+        assertThat(schemas.path("SendInvoiceResponse").path("properties").has("invoiceAction")).isFalse();
+        assertThat(schemas.path("SendInvoiceResponse").path("properties").has("invoiceSkipped")).isFalse();
+    }
+
+    @Test
+    @DisplayName("청구서를 건너뛴 거래의 입금 변경 응답 예시는 invoiceSkipped가 true이고 청구서를 보낸 거래의 상세는 false다")
+    void showInvoiceSkippedInExamples() throws IOException {
+        String paymentPath = DEAL_DETAIL_PATH + "/payments/{paymentId}";
+
+        PaymentChangeResponse updated = mapper.treeToValue(
+                example(paymentPath, "patch", "responses/200", "example"), PaymentChangeResponse.class);
+        WorkProgressResponse deleted = mapper.treeToValue(
+                example(paymentPath, "delete", "responses/200", "example"), WorkProgressResponse.class);
+        DealDetailResponse detail = mapper.treeToValue(
+                example(DEAL_DETAIL_PATH, "get", "responses/200", "invoiceSent"), DealDetailResponse.class);
+
+        assertThat(updated.invoiceSkipped()).isTrue();
+        assertThat(deleted.invoiceSkipped()).isTrue();
+        assertThat(detail.invoiceSkipped()).isFalse();
+    }
+
+    @Test
+    @DisplayName("청구 건너뛰기는 요청 본문 없이 청구/입금대기 상태와 건너뜀 여부를 반환한다")
+    void skipInvoiceHasNoRequestBodyAndReturnsSkipped() throws IOException {
+        JsonNode operation = specification().path("paths").path(SKIP_INVOICE_PATH).path("post");
+        JsonNode json = example(SKIP_INVOICE_PATH, "post", "responses/200", "example");
+        SkipInvoiceResponse response = mapper.treeToValue(json, SkipInvoiceResponse.class);
+
+        assertThat(operation.has("requestBody")).isFalse();
+        assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
+        assertThat(response.invoiceSkipped()).isTrue();
+        assertThat(serialize(response)).isEqualTo(json);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"example", "zero", "additionalCharge", "withVat"})
+    @DisplayName("청구서 발송 응답 예시는 항상 청구서를 담고 금액 규칙을 지킨다")
+    void sendInvoiceExamplesFollowAmountRules(String exampleName) throws IOException {
+        JsonNode json = example(DEAL_DETAIL_PATH + "/invoice", "post", "responses/200", exampleName);
+        SendInvoiceResponse response = mapper.treeToValue(json, SendInvoiceResponse.class);
+        InvoiceResponse invoice = response.invoice();
+
+        assertThat(invoice).isNotNull();
+        assertThat(invoice.totalAmount()).isEqualTo(invoice.supplyAmount() + invoice.vatAmount());
+        assertThat(invoice.invoiceAmount()).isEqualTo(invoice.totalAmount() - invoice.receivedAmountAtIssue());
+        assertThat(invoice.invoiceNumber()).isEqualTo("I-20261228-" + response.dealId());
+        assertThat(invoice.adjustments()).allSatisfy(adjustment ->
+                assertThat(adjustment.amount()).isEqualTo(adjustment.supplyAmount() + adjustment.vatAmount()));
+        assertThat(response.status()).isEqualTo(invoice.invoiceAmount() == 0 ? DealStatus.PAYMENT_COMPLETED : DealStatus.PAYMENT_PENDING);
+        assertThat(specification().at("/components/schemas/SendInvoiceResponse/required").toString()).contains("invoice");
+    }
+
+    @Test
+    @DisplayName("청구서 발송 응답 예시에서 청구서의 공급가액과 세액은 견적서 값에 조정 항목을 더하고 뺀 값이다")
+    void sendInvoiceWithVatExampleMatchesFigmaAmounts() throws IOException {
+        JsonNode json = example(DEAL_DETAIL_PATH + "/invoice", "post", "responses/200", "withVat");
+        InvoiceResponse invoice = mapper.treeToValue(json, SendInvoiceResponse.class).invoice();
+
+        assertThat(invoice.totalAmount()).isEqualTo(850_000L);
+        assertThat(invoice.invoiceAmount()).isEqualTo(550_000L);
+        assertThat(invoice.adjustments().getFirst().supplyAmount()).isEqualTo(45_455L);
+        assertThat(invoice.adjustments().getFirst().vatAmount()).isEqualTo(4_545L);
     }
 
     private CompleteWorkResponse completeWorkExample(String name) throws IOException {

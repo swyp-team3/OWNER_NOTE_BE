@@ -1,5 +1,7 @@
 package com.ownernote.deal.domain;
 
+import com.ownernote.common.controller.dto.FieldError;
+import com.ownernote.common.controller.dto.FieldErrorCode;
 import com.ownernote.common.exception.BusinessException;
 import com.ownernote.deal.exception.DealErrorCode;
 import com.ownernote.global.domain.BaseTimeEntity;
@@ -17,6 +19,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Entity
@@ -48,9 +51,8 @@ public class Deal extends BaseTimeEntity {
     @Column(nullable = false)
     private LocalDateTime statusChangedAt;
 
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20)
-    private InvoiceAction invoiceAction;
+    @Column(nullable = false)
+    private boolean invoiceSkipped;
 
     private LocalDate paymentDueDate;
 
@@ -124,12 +126,63 @@ public class Deal extends BaseTimeEntity {
         completePayment(completedAt);
     }
 
-    public void sendInvoice(LocalDateTime changedAt) {
-        if (invoiceAction == InvoiceAction.SENT) {
+    /**
+     * 청구서를 작성할 수 있는 거래인지 확인한다. 작업 완료 거래, 또는 청구서 없이 입금 완료가 된 거래만 작성할 수 있다.
+     * 청구서를 건너뛴 거래는 입금 완료가 된 뒤에도 작성할 수 없다.
+     */
+    public void validateInvoiceable(boolean invoiceExists) {
+        if (invoiceExists) {
             throw new BusinessException(DealErrorCode.INVOICE_ALREADY_ISSUED, "청구서는 한 번만 보낼 수 있습니다.");
         }
-        transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
-        this.invoiceAction = InvoiceAction.SENT;
+        if (invoiceSkipped) {
+            throw new BusinessException(DealErrorCode.INVALID_DEAL_STATUS, "청구서를 건너뛴 거래는 청구서를 보낼 수 없습니다.");
+        }
+        if (status != DealStatus.WORK_COMPLETED && status != DealStatus.PAYMENT_COMPLETED) {
+            throw new BusinessException(
+                    DealErrorCode.INVALID_DEAL_STATUS,
+                    "청구서는 작업 완료 또는 입금 완료 거래에서만 작성할 수 있습니다. 현재 상태: %s".formatted(status));
+        }
+    }
+
+    /**
+     * 청구서를 보낸다. 청구금액이 있으면 청구/입금대기로, 0원이면 받을 돈이 없으므로 입금 완료로 바꾼다.
+     * 이미 입금 완료인 거래에 0원 청구서를 보내면 상태를 그대로 둔다.
+     */
+    public void sendInvoice(LocalDateTime changedAt, Money billingAmount) {
+        if (invoiceSkipped) {
+            throw new BusinessException(DealErrorCode.INVALID_DEAL_STATUS, "청구서를 건너뛴 거래는 청구서를 보낼 수 없습니다.");
+        }
+        if (status != DealStatus.WORK_COMPLETED && status != DealStatus.PAYMENT_COMPLETED) {
+            throw new BusinessException(
+                    DealErrorCode.INVALID_DEAL_STATUS,
+                    "청구서는 작업 완료 또는 입금 완료 거래에서만 보낼 수 있습니다. 현재 상태: %s".formatted(status));
+        }
+        if (billingAmount.isPositive()) {
+            transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
+            return;
+        }
+        if (status == DealStatus.WORK_COMPLETED) {
+            transitionTo(DealStatus.PAYMENT_COMPLETED, changedAt);
+        }
+    }
+
+    /**
+     * 입금 예정일을 바꾼다. 지난 날짜는 받을 수 없고, null이면 입금 예정일을 해제한다.
+     */
+    public void changePaymentDueDate(LocalDate paymentDueDate, LocalDate today) {
+        validatePaymentDueDate(paymentDueDate, today);
+        this.paymentDueDate = paymentDueDate;
+    }
+
+    /**
+     * 입금 예정일로 정할 수 있는 날짜인지 확인한다. 거래는 바꾸지 않는다.
+     */
+    public static void validatePaymentDueDate(LocalDate paymentDueDate, LocalDate today) {
+        if (paymentDueDate != null && paymentDueDate.isBefore(today)) {
+            throw new BusinessException(
+                    DealErrorCode.PAST_DUE_DATE,
+                    List.of(new FieldError("paymentDueDate", FieldErrorCode.INVALID_VALUE)));
+        }
     }
 
     public void skipInvoice(LocalDateTime changedAt) {
@@ -139,7 +192,7 @@ public class Deal extends BaseTimeEntity {
                     "청구 건너뛰기는 작업 완료 상태에서만 할 수 있습니다. 현재 상태: %s".formatted(status));
         }
         transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
-        this.invoiceAction = InvoiceAction.SKIPPED;
+        this.invoiceSkipped = true;
     }
 
     public void completePayment(LocalDateTime changedAt) {

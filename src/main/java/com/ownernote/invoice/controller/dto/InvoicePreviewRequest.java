@@ -1,6 +1,10 @@
 package com.ownernote.invoice.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.ownernote.global.validation.NullOrNotBlank;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -10,9 +14,8 @@ import java.util.List;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record InvoicePreviewRequest(
-        String estimateId,
-        List<InvoiceAdjustmentRequest> adjustments,
+        @NotNull List<@NotNull @Valid InvoiceAdjustmentRequest> adjustments,
         LocalDate paymentDueDate,
-        String customerNote
+        @NullOrNotBlank @Size(max = 1000) String customerNote
 ) {
 }

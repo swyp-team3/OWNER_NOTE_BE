@@ -2,12 +2,11 @@ package com.ownernote.deal.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ownernote.deal.domain.DealStatus;
-import com.ownernote.invoice.controller.dto.InvoiceAction;
 
 import java.time.OffsetDateTime;
 
 /**
- * 생략 가능한 필드: workConfirmedAt, workCompletedAt, invoiceAction, fullyPaidAt
+ * 생략 가능한 필드: workConfirmedAt, workCompletedAt, fullyPaidAt
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record WorkProgressResponse(
@@ -15,7 +14,7 @@ public record WorkProgressResponse(
         DealStatus status,
         OffsetDateTime workConfirmedAt,
         OffsetDateTime workCompletedAt,
-        InvoiceAction invoiceAction,
+        Boolean invoiceSkipped,
         OffsetDateTime fullyPaidAt,
         Long receivedAmount,
         Long remainingAmount

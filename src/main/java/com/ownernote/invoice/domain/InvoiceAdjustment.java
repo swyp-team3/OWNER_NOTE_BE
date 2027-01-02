@@ -2,6 +2,7 @@ package com.ownernote.invoice.domain;
 
 import com.ownernote.global.domain.BaseTimeEntity;
 import com.ownernote.global.domain.Money;
+import com.ownernote.global.domain.VatType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -45,7 +46,14 @@ public class InvoiceAdjustment extends BaseTimeEntity {
     @Column(precision = 10, scale = 1)
     private BigDecimal quantity;
 
+    @Column(length = 20)
+    private String unit;
+
     private Money unitPrice;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private VatType vatType;
 
     private Money supplyAmount;
 
@@ -60,7 +68,9 @@ public class InvoiceAdjustment extends BaseTimeEntity {
             String title,
             String reason,
             BigDecimal quantity,
+            String unit,
             Money unitPrice,
+            VatType vatType,
             Money supplyAmount,
             Money vatAmount,
             Money amount
@@ -69,13 +79,59 @@ public class InvoiceAdjustment extends BaseTimeEntity {
         this.title = title;
         this.reason = reason;
         this.quantity = quantity;
+        this.unit = unit;
         this.unitPrice = unitPrice;
+        this.vatType = vatType;
         this.supplyAmount = supplyAmount;
         this.vatAmount = vatAmount;
         this.amount = amount;
     }
 
+    /**
+     * 수량과 단가를 곱한 품목 금액에서 부가세 유형에 따라 공급가액과 세액을 구한다.
+     * 조정 금액은 공급가액과 세액을 더한 부가세 포함 금액이다.
+     */
+    public static InvoiceAdjustment create(
+            AdjustmentType adjustmentType,
+            String title,
+            String reason,
+            BigDecimal quantity,
+            String unit,
+            Money unitPrice,
+            VatType vatType
+    ) {
+        Money lineAmount = unitPrice.multiply(quantity);
+        Money supplyAmount = vatType.supplyAmountOf(lineAmount);
+        Money vatAmount = vatType.vatAmountOf(lineAmount);
+        return InvoiceAdjustment.builder()
+                .adjustmentType(adjustmentType)
+                .title(title)
+                .reason(reason)
+                .quantity(quantity)
+                .unit(unit)
+                .unitPrice(unitPrice)
+                .vatType(vatType)
+                .supplyAmount(supplyAmount)
+                .vatAmount(vatAmount)
+                .amount(supplyAmount.plus(vatAmount))
+                .build();
+    }
+
     void assignTo(Invoice invoice) {
         this.invoice = invoice;
+    }
+
+    /**
+     * 청구서 금액에 더할 공급가액. 추가 항목은 양수, 차감 항목은 음수다.
+     */
+    public Money signedSupplyAmount() {
+        return new Money(adjustmentType.getSign() * supplyAmount.amount());
+    }
+
+    /**
+     * 청구서 금액에 더할 세액. 추가 항목은 양수, 차감 항목은 음수다.
+     */
+    public Money signedVatAmount() {
+        return new Money(adjustmentType.getSign() * vatAmount.amount());
     }
 }

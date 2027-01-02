@@ -28,6 +28,18 @@ class MoneyTest {
     }
 
     @Test
+    @DisplayName("두 금액 중 작은 값과 큰 값을 고른다")
+    void picksMinAndMax() {
+        Money small = new Money(10_000);
+        Money large = new Money(30_000);
+
+        assertThat(small.min(large)).isEqualTo(small);
+        assertThat(large.min(small)).isEqualTo(small);
+        assertThat(small.max(large)).isEqualTo(large);
+        assertThat(new Money(-5).max(Money.ZERO)).isEqualTo(Money.ZERO);
+    }
+
+    @Test
     @DisplayName("0원 초과일 때만 양수다")
     void isPositiveOnlyOverZero() {
         assertThat(new Money(1).isPositive()).isTrue();
@@ -48,5 +60,13 @@ class MoneyTest {
     void comparesAmounts() {
         assertThat(new Money(2).isGreaterThan(new Money(1))).isTrue();
         assertThat(new Money(1).isGreaterThan(new Money(1))).isFalse();
+    }
+
+    @Test
+    @DisplayName("0원 미만일 때만 음수다")
+    void isNegativeOnlyUnderZero() {
+        assertThat(new Money(-1).isNegative()).isTrue();
+        assertThat(Money.ZERO.isNegative()).isFalse();
+        assertThat(new Money(1).isNegative()).isFalse();
     }
 }

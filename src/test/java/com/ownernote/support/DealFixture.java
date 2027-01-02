@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
- * 원하는 상태의 거래를 상태 전이 메서드로 만든다.
+ * 원하는 상태의 거래를 상태 전이 메서드로 만든다. 청구/입금대기는 청구서를 건너뛴 거래이고 입금 완료는 청구서 없이 끝난 거래다.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class DealFixture {
@@ -72,7 +72,6 @@ public final class DealFixture {
                 deal.confirmEstimate(at);
                 deal.confirmWork(at);
                 deal.completeWork(at);
-                deal.skipInvoice(at);
                 deal.completePayment(at);
             }
         }

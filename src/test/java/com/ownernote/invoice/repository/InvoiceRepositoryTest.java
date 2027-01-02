@@ -49,4 +49,18 @@ class InvoiceRepositoryTest {
             assertThat(invoiceRepository.findAdjustmentsByDealIds(List.of(1L))).isEmpty();
         }
     }
+
+    @Nested
+    @DisplayName("거래의 청구서 존재 확인")
+    class ExistsByDealId {
+
+        @Test
+        @DisplayName("해당 거래의 청구서가 있을 때만 true다")
+        void existsOnlyForDealWithInvoice() {
+            invoiceRepository.save(invoice(1L));
+
+            assertThat(invoiceRepository.existsByDealId(1L)).isTrue();
+            assertThat(invoiceRepository.existsByDealId(2L)).isFalse();
+        }
+    }
 }

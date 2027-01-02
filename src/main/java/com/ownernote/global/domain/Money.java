@@ -23,6 +23,14 @@ public record Money(long amount) {
         return new Money(Math.subtractExact(amount, other.amount));
     }
 
+    public Money min(Money other) {
+        return amount <= other.amount ? this : other;
+    }
+
+    public Money max(Money other) {
+        return amount >= other.amount ? this : other;
+    }
+
     /** 1원 미만은 반올림한다. */
     public Money multiply(BigDecimal multiplier) {
         return new Money(BigDecimal.valueOf(amount).multiply(multiplier)
@@ -37,6 +45,10 @@ public record Money(long amount) {
 
     public boolean isPositive() {
         return amount > 0;
+    }
+
+    public boolean isNegative() {
+        return amount < 0;
     }
 
     public boolean isGreaterThan(Money other) {

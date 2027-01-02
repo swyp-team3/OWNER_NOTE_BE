@@ -71,6 +71,7 @@ class EntityMappingTests {
                 .invoiceNumber("B-20261227-001")
                 .adjustments(List.of(InvoiceAdjustment.builder()
                         .adjustmentType(AdjustmentType.ADDITION)
+                        .vatType(VatType.NOT_APPLICABLE)
                         .amount(new Money(50_000))
                         .build()))
                 .build();
@@ -83,6 +84,28 @@ class EntityMappingTests {
         assertThat(found.getAdjustments()).extracting(InvoiceAdjustment::getAmount)
                 .containsExactly(new Money(50_000));
         assertThat(found.getBillingAmount()).isNull();
+    }
+
+    @Test
+    @DisplayName("청구 조정 항목의 수량 단위를 저장하고 다시 읽을 수 있다")
+    void persistsAdjustmentUnit() {
+        Invoice invoice = Invoice.builder()
+                .dealId(2L)
+                .invoiceNumber("B-20261227-002")
+                .adjustments(List.of(InvoiceAdjustment.builder()
+                        .adjustmentType(AdjustmentType.ADDITION)
+                        .unit("개")
+                        .vatType(VatType.NOT_APPLICABLE)
+                        .amount(new Money(10_000))
+                        .build()))
+                .build();
+
+        Long invoiceId = entityManager.persistAndGetId(invoice, Long.class);
+        entityManager.flush();
+        entityManager.clear();
+
+        Invoice found = entityManager.find(Invoice.class, invoiceId);
+        assertThat(found.getAdjustments()).extracting(InvoiceAdjustment::getUnit).containsExactly("개");
     }
 
     @Test

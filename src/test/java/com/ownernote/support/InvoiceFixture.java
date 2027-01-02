@@ -1,6 +1,7 @@
 package com.ownernote.support;
 
 import com.ownernote.global.domain.Money;
+import com.ownernote.global.domain.VatType;
 import com.ownernote.invoice.domain.AdjustmentType;
 import com.ownernote.invoice.domain.Invoice;
 import com.ownernote.invoice.domain.InvoiceAdjustment;
@@ -36,6 +37,7 @@ public final class InvoiceFixture {
         return InvoiceAdjustment.builder()
                 .adjustmentType(type)
                 .title("조정")
+                .vatType(VatType.NOT_APPLICABLE)
                 .amount(new Money(amount))
                 .build();
     }

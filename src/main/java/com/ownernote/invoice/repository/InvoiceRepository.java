@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
+    boolean existsByDealId(Long dealId);
+
     @Query("""
             select i.dealId as dealId, a.adjustmentType as adjustmentType, a.amount as amount
             from Invoice i
