@@ -2,7 +2,6 @@ package com.ownernote.deal.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ownernote.deal.domain.DealStatus;
-import com.ownernote.invoice.controller.dto.InvoiceAction;
 
 import java.time.OffsetDateTime;
 
@@ -12,7 +11,6 @@ public record CompleteWorkResponse(
         DealStatus status,
         OffsetDateTime workConfirmedAt,
         OffsetDateTime workCompletedAt,
-        InvoiceAction invoiceAction,
         Long receivedAmount,
         Long remainingAmount
 ) {

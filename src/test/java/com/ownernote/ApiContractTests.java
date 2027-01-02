@@ -1,6 +1,5 @@
 package com.ownernote;
 
-import com.ownernote.deal.controller.dto.CompleteWorkRequest;
 import com.ownernote.deal.controller.dto.CompleteWorkResponse;
 import com.ownernote.deal.controller.dto.ConfirmWorkResponse;
 import com.ownernote.deal.controller.dto.DealDetailResponse;
@@ -12,7 +11,6 @@ import com.ownernote.deal.controller.dto.ChangeWorkScheduleRequest;
 import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
 import com.ownernote.deal.controller.dto.WorkScheduleResponse;
 import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
-import com.ownernote.deal.controller.dto.WorkCompletionInvoiceChoice;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.estimate.controller.dto.CreateDealRequest;
 import com.ownernote.estimate.controller.dto.EstimateParseResult;
@@ -89,37 +87,32 @@ class ApiContractTests {
     }
 
     @Test
-    @DisplayName("청구서 없이 넘어가면 한 요청에서 작업 완료와 청구 건너뛰기를 반환한다")
-    void completeWorkAndSkipInvoice() throws IOException {
-        CompleteWorkResponse response = completeWorkExample("skip", WorkCompletionInvoiceChoice.SKIP_INVOICE);
+    @DisplayName("받을 돈이 남은 거래는 작업 완료만 하고 청구 처리는 하지 않은 작업 완료 상태를 반환한다")
+    void completeWorkBeforeInvoice() throws IOException {
+        CompleteWorkResponse response = completeWorkExample("workCompleted");
 
-        assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
-        assertThat(response.invoiceAction()).isEqualTo(InvoiceAction.SKIPPED);
+        assertThat(response.status()).isEqualTo(DealStatus.WORK_COMPLETED);
         assertThat(response.remainingAmount()).isPositive();
     }
 
     @Test
-    @DisplayName("청구서 작성을 선택하면 청구 처리 없이 작업 완료 상태를 반환한다")
-    void completeWorkBeforeWritingInvoice() throws IOException {
-        CompleteWorkResponse response = completeWorkExample("prepare", WorkCompletionInvoiceChoice.PREPARE_INVOICE);
-
-        assertThat(response.status()).isEqualTo(DealStatus.WORK_COMPLETED);
-        assertThat(serialize(response).has("invoiceAction")).isFalse();
-    }
-
-    @Test
-    @DisplayName("작업 완료 전에 전액을 받은 거래는 청구 방법 없이 작업 완료하면 바로 입금 완료가 된다")
-    void completeWorkWithoutInvoiceChoiceWhenFullyPaid() throws IOException {
-        JsonNode schema = specification().path("components").path("schemas").path("CompleteWorkRequest");
-        assertThat(schema.has("required")).isFalse();
-        assertThat(specification().path("paths").path(COMPLETE_WORK_PATH).path("post").path("requestBody").path("required").asBoolean())
-                .isFalse();
-
-        CompleteWorkResponse response = completeWorkExample("fullyPaid", null);
+    @DisplayName("작업 완료 전에 전액을 받은 거래는 작업 완료하면 바로 입금 완료가 된다")
+    void completeWorkWhenFullyPaid() throws IOException {
+        CompleteWorkResponse response = completeWorkExample("fullyPaid");
 
         assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
         assertThat(response.remainingAmount()).isZero();
-        assertThat(serialize(response).has("invoiceAction")).isFalse();
+    }
+
+    @Test
+    @DisplayName("작업 완료는 요청 본문을 받지 않고 응답에 청구 처리 결과를 싣지 않는다")
+    void completeWorkHasNoRequestBodyAndNoInvoiceAction() throws IOException {
+        JsonNode operation = specification().path("paths").path(COMPLETE_WORK_PATH).path("post");
+
+        assertThat(operation.has("requestBody")).isFalse();
+        assertThat(specification().path("components").path("schemas").has("CompleteWorkRequest")).isFalse();
+        assertThat(specification().path("components").path("schemas").path("CompleteWorkResponse")
+                .path("properties").has("invoiceAction")).isFalse();
     }
 
     @Test
@@ -323,10 +316,7 @@ class ApiContractTests {
         assertThat(issued.invoice().payments().getFirst().amount()).isEqualTo(160_000L);
     }
 
-    private CompleteWorkResponse completeWorkExample(String name, WorkCompletionInvoiceChoice choice) throws IOException {
-        JsonNode request = example(COMPLETE_WORK_PATH, "post", "requestBody", name);
-        assertThat(serialize(new CompleteWorkRequest(choice))).isEqualTo(request);
-
+    private CompleteWorkResponse completeWorkExample(String name) throws IOException {
         JsonNode json = example(COMPLETE_WORK_PATH, "post", "responses/200", name);
         CompleteWorkResponse response = mapper.treeToValue(json, CompleteWorkResponse.class);
         assertThat(response.workCompletedAt()).isNotNull();

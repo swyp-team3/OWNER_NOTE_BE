@@ -5444,8 +5444,8 @@
           "거래·작업"
         ],
         "operationId": "completeWork",
-        "summary": "작업 완료 및 청구 방법 선택",
-        "description": "P0 · 로그인\n\n작업일이 없어도 완료할 수 있습니다. 받을 돈이 남아 있으면 청구서를 보낼지 건너뛸지 선택한 뒤 호출합니다. 선택하지 않고 닫으면 요청을 보내지 않고 작업 중으로 남습니다.\n\n- `SKIP_INVOICE` · ‘청구서 없이 넘어가기’를 누르면 작업 완료 시각과 청구 건너뛰기를 한 번에 저장합니다. 청구서는 만들지 않고 입금 대기로 전환합니다. 받을 돈 목록에 남습니다.\n- `PREPARE_INVOICE` · 작업 완료 후 청구서 작성 화면으로 이동합니다. 작성 중 나와도 작업 완료 상태를 유지합니다. 실제 발송은 청구서 발송 API에서 처리합니다.\n- 생략 · 작업 완료 전에 전액을 받아 받을 돈이 0원이면 invoiceChoice 없이 호출합니다. 청구 방법을 묻지 않고 작업 완료 시각을 저장한 뒤 바로 입금 완료로 전환합니다. 이때 invoiceChoice를 보내도 무시합니다.\n\n작업 중이 아닌 거래는 작업 완료를 요청할 수 없습니다. 서버에서 거래 상태를 확인하고 한 트랜잭션에서 처리합니다. 실패하면 작업 완료 시각과 청구 처리 결과 모두 저장하지 않습니다. 처리 결과가 바뀌기 전에 같은 선택으로 재시도하면 처음 기록한 완료 시각과 처리 결과를 반환합니다.",
+        "summary": "작업 완료",
+        "description": "P0 · 로그인\n\n작업 중인 거래를 작업 완료로 바꿉니다. 작업일이 없어도 완료할 수 있습니다. 요청 본문은 없습니다. 청구서를 보낼지 건너뛸지는 작업을 완료한 뒤에 따로 정합니다.\n\n- 받을 돈이 남아 있으면 작업 완료(WORK_COMPLETED, 청구 전)로 바꾸고 작업 완료 시각을 저장합니다. 이후 청구서를 보내면 청구·입금 대기로 바뀝니다.\n- 작업 완료 전에 전액을 받아 받을 돈이 0원이면 작업 완료 시각을 저장한 뒤 바로 입금 완료로 전환합니다.\n\n작업 중이 아닌 거래는 작업 완료를 요청할 수 없습니다. 서버에서 거래 상태를 확인하고 한 트랜잭션에서 처리합니다. 실패하면 작업 완료 시각을 저장하지 않습니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5453,7 +5453,7 @@
         ],
         "responses": {
           "200": {
-            "description": "작업 완료와 선택한 청구 방법을 반영한 거래 상태입니다.",
+            "description": "작업 완료를 반영한 거래 상태입니다.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5468,20 +5468,8 @@
                   "$ref": "#/components/schemas/CompleteWorkResponse"
                 },
                 "examples": {
-                  "skip": {
-                    "summary": "청구서 없이 넘어가기",
-                    "value": {
-                      "dealId": "301",
-                      "status": "PAYMENT_PENDING",
-                      "workConfirmedAt": "2026-12-27T18:10:00+09:00",
-                      "receivedAmount": 50000,
-                      "remainingAmount": 110000,
-                      "workCompletedAt": "2026-12-28T16:00:00+09:00",
-                      "invoiceAction": "SKIPPED"
-                    }
-                  },
-                  "prepare": {
-                    "summary": "청구서 작성으로 이동",
+                  "workCompleted": {
+                    "summary": "작업 완료 · 청구 전",
                     "value": {
                       "dealId": "301",
                       "status": "WORK_COMPLETED",
@@ -5489,7 +5477,8 @@
                       "receivedAmount": 50000,
                       "remainingAmount": 110000,
                       "workCompletedAt": "2026-12-28T16:00:00+09:00"
-                    }
+                    },
+                    "description": "받을 돈이 남아 있어 작업 완료 상태로 둡니다. 청구서는 이후에 보내거나 건너뜁니다."
                   },
                   "fullyPaid": {
                     "summary": "작업 완료 전에 전액을 받은 거래 · 바로 입금 완료",
@@ -5507,7 +5496,7 @@
             }
           },
           "400": {
-            "description": "VALIDATION_FAILED · 본문을 읽을 수 없거나 받을 돈이 남아 있는데 invoiceChoice가 없거나 허용된 값이 아닙니다.",
+            "description": "VALIDATION_FAILED · 거래 ID 형식이 올바르지 않습니다.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -5523,7 +5512,7 @@
                 },
                 "examples": {
                   "example": {
-                    "summary": "청구 방법 누락",
+                    "summary": "거래 ID 형식 오류",
                     "value": {
                       "error": {
                         "code": "VALIDATION_FAILED",
@@ -5532,24 +5521,7 @@
                         "retryable": false,
                         "details": [
                           {
-                            "field": "invoiceChoice",
-                            "code": "REQUIRED"
-                          }
-                        ]
-                      }
-                    }
-                  },
-                  "invalidChoice": {
-                    "summary": "지원하지 않는 청구 방법",
-                    "value": {
-                      "error": {
-                        "code": "VALIDATION_FAILED",
-                        "message": "청구 방법을 다시 선택해 주세요.",
-                        "requestId": "req_example_28_invalid_choice",
-                        "retryable": false,
-                        "details": [
-                          {
-                            "field": "invoiceChoice",
+                            "field": "dealId",
                             "code": "INVALID_VALUE"
                           }
                         ]
@@ -5670,36 +5642,7 @@
             "example": "301",
             "description": "거래 ID"
           }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CompleteWorkRequest"
-              },
-              "examples": {
-                "skip": {
-                  "summary": "청구서 없이 넘어가기",
-                  "value": {
-                    "invoiceChoice": "SKIP_INVOICE"
-                  }
-                },
-                "prepare": {
-                  "summary": "청구서 작성으로 이동",
-                  "value": {
-                    "invoiceChoice": "PREPARE_INVOICE"
-                  }
-                },
-                "fullyPaid": {
-                  "summary": "작업 완료 전에 전액을 받은 거래",
-                  "description": "받을 돈이 0원이면 invoiceChoice를 생략합니다.",
-                  "value": {}
-                }
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/api/v1/deals/{dealId}/invoice-context": {
@@ -6280,7 +6223,7 @@
         ],
         "operationId": "sendInvoice",
         "summary": "청구서 발송 요청",
-        "description": "범위 확인 · 로그인\n\n작업을 완료한 거래, 또는 전액을 받아 입금 완료가 된 거래에서 청구서를 실제로 보낼 때 호출합니다. 일반 청구는 PREPARE_INVOICE로 작업 완료 후 진행합니다. 청구서와 조정 항목을 저장하고 기존 거래 링크로 공유합니다. 보내기 버튼을 누르면 청구·입금 대기로 전환합니다. 청구금액이 0원이면 발송 없이 거래를 종료합니다.\n\nreceivedAmountAtIssue와 invoiceAmount는 발송 당시 금액입니다. 이후 입금 내역이 바뀌면 receivedAmount와 remainingAmount를 다시 계산합니다. 입금 예정일은 선택입니다. 보내면 거래의 입금 예정일이 이 값으로 바뀌고, 생략하면 거래의 입금 예정일을 그대로 둡니다. 발송 전 견적이나 입금 내역이 바뀌면 금액을 다시 확인합니다.\n\n전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 작업 완료 요청을 다시 보낼 필요는 없습니다. 추가로 받을 돈이 있으면 같은 거래와 공유 링크를 유지하고 청구·입금 대기로 전환합니다. 이전 입금 기록은 유지하고, 작업 완료 시각이 있으면 그대로 둡니다.",
+        "description": "범위 확인 · 로그인\n\n작업을 완료한 거래, 또는 전액을 받아 입금 완료가 된 거래에서 청구서를 실제로 보낼 때 호출합니다. 일반 청구는 작업을 완료(WORK_COMPLETED)한 뒤 청구서를 작성해 진행합니다. 청구서와 조정 항목을 저장하고 기존 거래 링크로 공유합니다. 보내기 버튼을 누르면 청구·입금 대기로 전환합니다. 청구금액이 0원이면 발송 없이 거래를 종료합니다.\n\nreceivedAmountAtIssue와 invoiceAmount는 발송 당시 금액입니다. 이후 입금 내역이 바뀌면 receivedAmount와 remainingAmount를 다시 계산합니다. 입금 예정일은 선택입니다. 보내면 거래의 입금 예정일이 이 값으로 바뀌고, 생략하면 거래의 입금 예정일을 그대로 둡니다. 발송 전 견적이나 입금 내역이 바뀌면 금액을 다시 확인합니다.\n\n전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 작업 완료 요청을 다시 보낼 필요는 없습니다. 추가로 받을 돈이 있으면 같은 거래와 공유 링크를 유지하고 청구·입금 대기로 전환합니다. 이전 입금 기록은 유지하고, 작업 완료 시각이 있으면 그대로 둡니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -7647,7 +7590,7 @@
         ],
         "operationId": "recordPayment",
         "summary": "입금 기록",
-        "description": "P0 · 로그인\n\n계약금과 잔금을 같은 방식으로 기록합니다. 금액은 0원 초과, 남은 돈 이하입니다. 날짜를 생략하면 한국 시간 기준 오늘로 기록하며 미래 날짜는 허용하지 않습니다.\n\n작업 완료 뒤 받은 돈이 견적서 총금액(청구 항목 포함)에 이르면 거래가 입금 완료로 바뀝니다. 작업 완료 전에 전액을 받으면 거래 단계는 견적 확정·작업 중으로 그대로 두고 남은 돈만 0원으로 표시합니다. 이후 작업 완료를 요청하면 청구 방법을 묻지 않고 바로 입금 완료가 됩니다. 입금 완료가 된 거래는 정산 목록에서 빠집니다.",
+        "description": "P0 · 로그인\n\n계약금과 잔금을 같은 방식으로 기록합니다. 금액은 0원 초과, 남은 돈 이하입니다. 날짜를 생략하면 한국 시간 기준 오늘로 기록하며 미래 날짜는 허용하지 않습니다.\n\n작업 완료 뒤 받은 돈이 견적서 총금액(청구 항목 포함)에 이르면 거래가 입금 완료로 바뀝니다. 작업 완료 전에 전액을 받으면 거래 단계는 견적 확정·작업 중으로 그대로 두고 남은 돈만 0원으로 표시합니다. 이후 작업 완료를 요청하면 바로 입금 완료가 됩니다. 입금 완료가 된 거래는 정산 목록에서 빠집니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -10071,20 +10014,6 @@
           "thisWeekCount"
         ]
       },
-      "CompleteWorkRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "invoiceChoice": {
-            "type": "string",
-            "enum": [
-              "SKIP_INVOICE",
-              "PREPARE_INVOICE"
-            ],
-            "description": "받을 돈이 남아 있으면 필수입니다. 청구서 없이 넘어가기 또는 청구서 작성 중 하나를 보냅니다. 받을 돈이 0원이면 생략하며, 보내도 무시합니다."
-          }
-        }
-      },
       "CompleteWorkResponse": {
         "type": "object",
         "additionalProperties": false,
@@ -10107,9 +10036,6 @@
             "type": "string",
             "format": "date-time",
             "description": "작업 완료 일시"
-          },
-          "invoiceAction": {
-            "$ref": "#/components/schemas/InvoiceAction"
           },
           "receivedAmount": {
             "type": "integer",
@@ -10135,24 +10061,7 @@
         ],
         "oneOf": [
           {
-            "title": "청구 건너뜀",
-            "required": [
-              "invoiceAction"
-            ],
-            "properties": {
-              "status": {
-                "const": "PAYMENT_PENDING"
-              },
-              "invoiceAction": {
-                "const": "SKIPPED"
-              },
-              "remainingAmount": {
-                "minimum": 1
-              }
-            }
-          },
-          {
-            "title": "청구서 작성 전",
+            "title": "작업 완료 · 청구 전",
             "properties": {
               "status": {
                 "const": "WORK_COMPLETED"
@@ -10160,14 +10069,21 @@
               "remainingAmount": {
                 "minimum": 1
               }
-            },
-            "not": {
-              "required": [
-                "invoiceAction"
-              ]
+            }
+          },
+          {
+            "title": "입금 완료",
+            "properties": {
+              "status": {
+                "const": "PAYMENT_COMPLETED"
+              },
+              "remainingAmount": {
+                "const": 0
+              }
             }
           }
-        ]
+        ],
+        "description": "작업 완료 결과입니다. 받을 돈이 남아 있으면 작업 완료(청구 전), 0원이면 입금 완료입니다."
       },
       "VoiceEstimateRequest": {
         "type": "object",
