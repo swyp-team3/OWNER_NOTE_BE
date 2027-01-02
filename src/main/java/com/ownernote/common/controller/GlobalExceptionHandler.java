@@ -13,7 +13,6 @@ import jakarta.servlet.ServletException;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.dao.TransientDataAccessException;
-import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -119,8 +118,7 @@ public class GlobalExceptionHandler {
                 errorCode.retryable(),
                 details);
 
-        ResponseEntity.BodyBuilder response = ResponseEntity.status(errorCode.status())
-                .cacheControl(CacheControl.noStore());
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(errorCode.status());
         if (errorCode == CommonErrorCode.UNAUTHENTICATED || errorCode == AuthError.UNAUTHENTICATED) {
             response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         }

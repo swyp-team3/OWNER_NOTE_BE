@@ -1,13 +1,10 @@
 package com.ownernote.auth.service;
 
-import com.ownernote.auth.controller.AccessTokenFilter;
 import com.ownernote.auth.repository.AuthSessionRepository;
-import com.ownernote.global.logging.RequestIdFilter;
 import com.ownernote.member.domain.Member;
 import com.ownernote.member.domain.OAuthProvider;
 import com.ownernote.member.repository.MemberRepository;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,6 +12,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -23,14 +21,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,7 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ActiveProfiles("test")
+@AutoConfigureMockMvc
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:kakao-login")
 class KakaoLoginTests {
 
@@ -64,12 +59,6 @@ class KakaoLoginTests {
             {"id":123456789,"app_id":1234,"expires_in":7199}""";
 
     @Autowired
-    private WebApplicationContext context;
-    @Autowired
-    private RequestIdFilter requestIdFilter;
-    @Autowired
-    private AccessTokenFilter accessTokenFilter;
-    @Autowired
     private MemberRepository members;
     @MockitoSpyBean
     private AuthSessionRepository sessions;
@@ -78,12 +67,8 @@ class KakaoLoginTests {
     @Autowired
     private MockRestServiceServer kakao;
 
+    @Autowired
     private MockMvc mvc;
-
-    @BeforeEach
-    void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(requestIdFilter, accessTokenFilter).build();
-    }
 
     @AfterEach
     void cleanUp() {

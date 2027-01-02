@@ -9,22 +9,20 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
-import com.ownernote.auth.controller.AccessTokenFilter;
 import com.ownernote.auth.controller.dto.AppleChallenge;
 import com.ownernote.auth.controller.dto.AppleFullName;
 import com.ownernote.auth.controller.dto.AppleLoginRequest;
 import com.ownernote.auth.domain.AppleLoginChallenge;
 import com.ownernote.auth.repository.AppleLoginChallengeRepository;
 import com.ownernote.auth.repository.AuthSessionRepository;
-import com.ownernote.global.logging.RequestIdFilter;
 import com.ownernote.member.domain.OAuthProvider;
 import com.ownernote.member.repository.MemberRepository;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -32,16 +30,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -60,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ActiveProfiles("test")
+@AutoConfigureMockMvc
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:apple-login")
 class AppleLoginTests {
 
@@ -70,12 +65,6 @@ class AppleLoginTests {
     private static final String CODE = "test-authorization-code";
     private static final String SUBJECT = "apple-test-member";
 
-    @Autowired
-    private WebApplicationContext context;
-    @Autowired
-    private RequestIdFilter requestIdFilter;
-    @Autowired
-    private AccessTokenFilter accessTokenFilter;
     @Autowired
     private AppleLoginChallengeRepository challenges;
     @Autowired
@@ -87,12 +76,8 @@ class AppleLoginTests {
     @Autowired
     private AppleStub apple;
 
+    @Autowired
     private MockMvc mvc;
-
-    @BeforeEach
-    void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(requestIdFilter, accessTokenFilter).build();
-    }
 
     @AfterEach
     void tearDown() {

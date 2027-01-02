@@ -9,7 +9,6 @@ import com.ownernote.common.controller.dto.FieldErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,7 +30,7 @@ public class AppleLoginController {
     @PostMapping(path = "/challenges", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AppleChallenge> start(HttpServletRequest request) {
         requests.readObject(request, List.of());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(loginService.start());
+        return ResponseEntity.ok().body(loginService.start());
     }
 
     @PostMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -42,7 +41,7 @@ public class AppleLoginController {
                 requests.token(body, "identityToken", 8192),
                 requests.token(body, "authorizationCode", 4096),
                 fullName(body.path("fullName")));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(loginService.login(login));
+        return ResponseEntity.ok().body(loginService.login(login));
     }
 
     private AppleFullName fullName(JsonNode name) {

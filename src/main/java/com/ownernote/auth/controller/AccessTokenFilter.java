@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
 
 @Component
 @Profile("!local")
-@Order(Ordered.HIGHEST_PRECEDENCE + 2)
+@Order(Ordered.HIGHEST_PRECEDENCE + 3)
 @RequiredArgsConstructor
 public class AccessTokenFilter extends OncePerRequestFilter {
 

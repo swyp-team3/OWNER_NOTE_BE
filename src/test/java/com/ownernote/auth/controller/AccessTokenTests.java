@@ -6,7 +6,6 @@ import com.ownernote.auth.service.SessionTokenService;
 import com.ownernote.business.domain.Business;
 import com.ownernote.deal.domain.Deal;
 import com.ownernote.deal.domain.DealStatus;
-import com.ownernote.global.logging.RequestIdFilter;
 import com.ownernote.member.domain.Member;
 import com.ownernote.member.domain.OAuthProvider;
 import com.ownernote.support.DealFixture;
@@ -17,16 +16,15 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -34,7 +32,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
@@ -50,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ActiveProfiles("test")
+@AutoConfigureMockMvc
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:access-token")
 @Transactional
 class AccessTokenTests {
@@ -60,12 +57,6 @@ class AccessTokenTests {
     private static final LocalDateTime SCHEDULE = LocalDateTime.of(2027, 1, 2, 10, 0);
 
     @Autowired
-    private WebApplicationContext context;
-    @Autowired
-    private RequestIdFilter requestIdFilter;
-    @Autowired
-    private AccessTokenFilter accessTokenFilter;
-    @Autowired
     private SessionTokenService tokens;
     @Autowired
     private AuthSessionRepository sessions;
@@ -74,6 +65,7 @@ class AccessTokenTests {
     @Autowired
     private JsonMapper mapper;
 
+    @Autowired
     private MockMvc mvc;
     private Member owner;
     private Deal deal;
@@ -83,7 +75,6 @@ class AccessTokenTests {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(requestIdFilter, accessTokenFilter).build();
         owner = Member.create(OAuthProvider.KAKAO, "owner", null, null);
         Member other = Member.create(OAuthProvider.KAKAO, "other", null, null);
         entities.persist(owner);
@@ -167,6 +158,16 @@ class AccessTokenTests {
         assertUnauthenticated(get("/api/v1/deals/summary"));
         assertUnauthenticated(get("/api/v1/deals"));
         mvc.perform(authorized(get("/api/v1/deals/summary"), ownerToken)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("거래 목록과 홈 요약은 임시 토큰이나 요청 파라미터만으로 조회할 수 없다")
+    void rejectsMockAuthenticationForDealLists() throws Exception {
+        for (String path : List.of("", "/summary", "/estimate-confirmed", "/work-in-progress", "/work-completed-unpaid")) {
+            String url = "/api/v1/deals" + path;
+            assertUnauthenticated(get(url).param("memberId", owner.getMemberId().toString()));
+            assertUnauthenticated(authorized(get(url), "mock-" + owner.getMemberId()));
+        }
     }
 
     @Test

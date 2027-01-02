@@ -51,7 +51,6 @@ class GlobalExceptionHandlerTest {
         ResponseEntity<ErrorResponse> response = handler.handleBusiness(new BusinessException(DealErrorCode.INVALID_DEAL_STATUS));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(response.getBody().error().code()).isEqualTo("INVALID_DEAL_STATUS");
         assertThat(response.getBody().error().message()).isEqualTo(DealErrorCode.INVALID_DEAL_STATUS.message());
         assertThat(response.getBody().error().retryable()).isFalse();

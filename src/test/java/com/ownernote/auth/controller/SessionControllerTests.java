@@ -5,7 +5,6 @@ import com.ownernote.auth.domain.AuthSession;
 import com.ownernote.auth.repository.AuthSessionRepository;
 import com.ownernote.auth.repository.UsedRefreshTokenRepository;
 import com.ownernote.auth.service.SessionTokenService;
-import com.ownernote.global.logging.RequestIdFilter;
 import com.ownernote.member.domain.Member;
 import com.ownernote.member.domain.OAuthProvider;
 import com.ownernote.member.repository.MemberRepository;
@@ -16,13 +15,11 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
@@ -42,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ActiveProfiles("test")
+@AutoConfigureMockMvc
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:session-controller")
 class SessionControllerTests {
 
@@ -50,12 +47,6 @@ class SessionControllerTests {
     private static final String LOGOUT = "/api/v1/auth/logout";
     private static final String ME = "/api/v1/members/me";
 
-    @Autowired
-    private WebApplicationContext context;
-    @Autowired
-    private RequestIdFilter requestIdFilter;
-    @Autowired
-    private AccessTokenFilter accessTokenFilter;
     @Autowired
     private MemberRepository members;
     @Autowired
@@ -67,12 +58,12 @@ class SessionControllerTests {
     @Autowired
     private JsonMapper mapper;
 
+    @Autowired
     private MockMvc mvc;
     private Long memberId;
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(requestIdFilter, accessTokenFilter).build();
         memberId = members.save(Member.create(OAuthProvider.KAKAO, "session-owner", null, null)).getMemberId();
     }
 

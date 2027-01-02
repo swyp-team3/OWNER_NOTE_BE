@@ -143,6 +143,7 @@ class DealIntegrationTest {
         void rejectsRequestWithoutToken() throws Exception {
             mockMvc.perform(get(PATH))
                     .andExpect(status().isUnauthorized())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
                     .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"))
                     .andExpect(jsonPath("$.error.retryable").value(false));
         }
@@ -291,6 +292,7 @@ class DealIntegrationTest {
         void rejectsMalformedMonth() throws Exception {
             mockMvc.perform(get(PATH).param("month", "2026-13").header(AUTHORIZATION, authorization))
                     .andExpect(status().isBadRequest())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
                     .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
                     .andExpect(jsonPath("$.error.details[0].field").value("month"));
         }

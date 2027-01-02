@@ -7,7 +7,6 @@ import com.ownernote.member.controller.dto.Member;
 import com.ownernote.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -25,6 +24,6 @@ public class MemberController {
         Member member = members.findById(memberId)
                 .map(Member::from)
                 .orElseThrow(() -> new AuthException(AuthError.UNAUTHENTICATED));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(member);
+        return ResponseEntity.ok().body(member);
     }
 }

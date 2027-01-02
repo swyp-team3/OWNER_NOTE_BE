@@ -6,7 +6,6 @@ import com.ownernote.auth.service.SessionTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
-import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,14 +24,14 @@ public class SessionController {
     @PostMapping(path = "/refresh", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SessionTokens> refresh(HttpServletRequest request) {
         RefreshTokenRequest body = refreshToken(request);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(sessions.refresh(body.refreshToken()));
+        return ResponseEntity.ok().body(sessions.refresh(body.refreshToken()));
     }
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
         RefreshTokenRequest body = refreshToken(request);
         sessions.logout(body.refreshToken());
-        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        return ResponseEntity.noContent().build();
     }
 
     private RefreshTokenRequest refreshToken(HttpServletRequest request) {
