@@ -9,6 +9,8 @@ import com.ownernote.deal.controller.dto.DealListResponse;
 import com.ownernote.deal.controller.dto.DealSummaryResponse;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListItem;
 import com.ownernote.deal.controller.dto.EstimateConfirmedDealListResponse;
+import com.ownernote.deal.controller.dto.TodayDealListItem;
+import com.ownernote.deal.controller.dto.TodayDealListResponse;
 import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListItem;
 import com.ownernote.deal.controller.dto.WorkCompletedUnpaidDealListResponse;
 import com.ownernote.deal.controller.dto.WorkInProgressDealListItem;
@@ -34,6 +36,7 @@ import java.util.List;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -102,6 +105,30 @@ public class DealQueryService {
                 .toList();
 
         return WorkCompletedUnpaidDealListResponse.of(items);
+    }
+
+    public TodayDealListResponse getTodayDeals(Long memberId) {
+        LocalDate today = LocalDate.now(clock);
+
+        List<WorkCompletedUnpaidDealRow> paymentRows = dealRepository.findPaymentDueDealsOn(
+                memberId, DealStatus.PAYMENT_PENDING, DealStatus.WORK_COMPLETED, today, EstimateStatus.CANCELED);
+        List<Long> dealIds = paymentRows.stream().map(WorkCompletedUnpaidDealRow::getDealId).toList();
+        Map<Long, Money> receivedAmounts = sumReceivedAmounts(dealIds);
+        Map<Long, Money> adjustmentAmounts = sumAdjustmentAmounts(dealIds);
+
+        Stream<TodayDealListItem> paymentItems = paymentRows.stream()
+                .map(row -> Map.entry(row, Estimate.remainingAmount(
+                        row.getTotalAmount(),
+                        adjustmentAmounts.getOrDefault(row.getDealId(), Money.ZERO),
+                        receivedAmounts.getOrDefault(row.getDealId(), Money.ZERO))))
+                .filter(entry -> entry.getValue().isPositive())
+                .map(entry -> TodayDealListItem.of(entry.getKey(), entry.getValue()));
+        Stream<TodayDealListItem> workItems = dealRepository
+                .findScheduledDealsOn(memberId, DealStatus.WORK_IN_PROGRESS, today, EstimateStatus.CANCELED)
+                .stream()
+                .map(TodayDealListItem::of);
+
+        return TodayDealListResponse.of(Stream.concat(paymentItems, workItems).toList());
     }
 
     private Map<Long, Money> sumReceivedAmounts(List<Long> dealIds) {

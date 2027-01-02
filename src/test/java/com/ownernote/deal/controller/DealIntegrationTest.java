@@ -1071,6 +1071,164 @@ class DealIntegrationTest {
         }
     }
 
+    @Nested
+    @DisplayName("오늘 처리할 거래 조회 (GET /api/v1/deals/today)")
+    class GetTodayDeals {
+
+        private static final String PATH = "/api/v1/deals/today";
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(get(PATH))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"))
+                    .andExpect(jsonPath("$.error.retryable").value(false));
+        }
+
+        @Test
+        @DisplayName("오늘 처리할 거래가 없으면 빈 목록과 totalCount 0을 반환하고 no-store를 내려준다")
+        void returnsEmptyListWithNoStore() throws Exception {
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.items.length()").value(0))
+                    .andExpect(jsonPath("$.totalCount").value(0));
+        }
+
+        @Test
+        @DisplayName("입금 카드를 먼저, 작업 카드를 나중에 두고 각 묶음 안에서는 거래 ID가 큰 순서로 정렬한다")
+        void sortsPaymentCardsBeforeWorkCardsThenByDealIdDescending() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDate today = LocalDate.now(clock);
+            Long work1 = saveDealScheduled(businessId, "작업 1", DealStatus.WORK_IN_PROGRESS, today);
+            Long payment1 = saveUnpaidDeal(businessId, "입금 1", DealStatus.PAYMENT_PENDING, today, 100_000);
+            Long work2 = saveDealScheduled(businessId, "작업 2", DealStatus.WORK_IN_PROGRESS, today);
+            Long payment2 = saveUnpaidDeal(businessId, "입금 2", DealStatus.WORK_COMPLETED, today, 100_000);
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[0].dealId").value(payment2.toString()))
+                    .andExpect(jsonPath("$.items[0].type").value("PAYMENT_DUE_TODAY"))
+                    .andExpect(jsonPath("$.items[1].dealId").value(payment1.toString()))
+                    .andExpect(jsonPath("$.items[1].type").value("PAYMENT_DUE_TODAY"))
+                    .andExpect(jsonPath("$.items[2].dealId").value(work2.toString()))
+                    .andExpect(jsonPath("$.items[2].type").value("WORK_SCHEDULED_TODAY"))
+                    .andExpect(jsonPath("$.items[3].dealId").value(work1.toString()))
+                    .andExpect(jsonPath("$.items[3].type").value("WORK_SCHEDULED_TODAY"))
+                    .andExpect(jsonPath("$.totalCount").value(4));
+        }
+
+        @Test
+        @DisplayName("입금 카드는 거래명, 고객명, 상태, 받을 금액, 입금 예정일을 반환한다")
+        void returnsPaymentCardFields() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDate today = LocalDate.now(clock);
+            Long dealId = saveUnpaidDeal(businessId, "보일러 점검", DealStatus.PAYMENT_PENDING, today, 300_000);
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[0].dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.items[0].name").value("보일러 점검"))
+                    .andExpect(jsonPath("$.items[0].customerName").value("김고객"))
+                    .andExpect(jsonPath("$.items[0].status").value("PAYMENT_PENDING"))
+                    .andExpect(jsonPath("$.items[0].type").value("PAYMENT_DUE_TODAY"))
+                    .andExpect(jsonPath("$.items[0].remainingAmount").value(300_000))
+                    .andExpect(jsonPath("$.items[0].paymentDueDate").value(today.toString()))
+                    .andExpect(jsonPath("$.items[0].workScheduledDate").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("작업 카드는 거래명, 고객명, 상태, 작업 예정일을 반환하고 금액은 내려주지 않는다")
+        void returnsWorkCardFieldsWithoutAmount() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDate today = LocalDate.now(clock);
+            Long dealId = saveDealScheduled(businessId, "에어컨 청소", DealStatus.WORK_IN_PROGRESS, today, "김고객");
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[0].dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.items[0].name").value("에어컨 청소"))
+                    .andExpect(jsonPath("$.items[0].customerName").value("김고객"))
+                    .andExpect(jsonPath("$.items[0].status").value("WORK_IN_PROGRESS"))
+                    .andExpect(jsonPath("$.items[0].type").value("WORK_SCHEDULED_TODAY"))
+                    .andExpect(jsonPath("$.items[0].remainingAmount").doesNotExist())
+                    .andExpect(jsonPath("$.items[0].workScheduledDate").value(today.toString()))
+                    .andExpect(jsonPath("$.items[0].paymentDueDate").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("받을 금액은 견적서 합계에 추가 금액을 더하고 차감 금액과 이미 받은 돈을 뺀 남은 돈이다")
+        void remainingAmountAppliesAdjustmentsAndPayments() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDate today = LocalDate.now(clock);
+            Long dealId = saveUnpaidDeal(businessId, "거래", DealStatus.PAYMENT_PENDING, today, 300_000);
+            invoiceRepository.save(InvoiceFixture.invoice(dealId, InvoiceFixture.addition(30_000), InvoiceFixture.deduction(10_000)));
+            paymentRepository.save(Payment.create(dealId, new Money(100_000), today, PaymentMethod.CASH));
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[0].remainingAmount").value(220_000));
+        }
+
+        @Test
+        @DisplayName("남은 돈이 0원인 입금 거래는 목록과 totalCount에서 제외한다")
+        void excludesPaymentDealsWithoutRemainingAmount() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDate today = LocalDate.now(clock);
+            Long paidInFull = saveUnpaidDeal(businessId, "전액 받음", DealStatus.WORK_COMPLETED, today, 100_000);
+            Long remaining = saveUnpaidDeal(businessId, "남음", DealStatus.PAYMENT_PENDING, today, 100_000);
+            paymentRepository.save(Payment.create(paidInFull, new Money(100_000), today, PaymentMethod.CASH));
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items.length()").value(1))
+                    .andExpect(jsonPath("$.items[0].dealId").value(remaining.toString()))
+                    .andExpect(jsonPath("$.totalCount").value(1));
+        }
+
+        @Test
+        @DisplayName("입금 예정일이 오늘이 아닌 입금 거래는 기한이 지났어도 제외한다")
+        void excludesPaymentDealsNotDueToday() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDate today = LocalDate.now(clock);
+            saveUnpaidDeal(businessId, "기한 지남", DealStatus.PAYMENT_PENDING, today.minusDays(1), 100_000);
+            saveUnpaidDeal(businessId, "내일", DealStatus.PAYMENT_PENDING, today.plusDays(1), 100_000);
+            saveUnpaidDeal(businessId, "예정일 미정", DealStatus.WORK_COMPLETED, null, 100_000);
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items.length()").value(0))
+                    .andExpect(jsonPath("$.totalCount").value(0));
+        }
+
+        @Test
+        @DisplayName("작업 예정일이 오늘이 아니거나 작업 중이 아닌 거래는 작업 카드에서 제외한다")
+        void excludesWorkDealsNotScheduledTodayOrNotInProgress() throws Exception {
+            Long businessId = saveBusiness(1L);
+            LocalDate today = LocalDate.now(clock);
+            saveDealScheduled(businessId, "어제", DealStatus.WORK_IN_PROGRESS, today.minusDays(1));
+            saveDealScheduled(businessId, "내일", DealStatus.WORK_IN_PROGRESS, today.plusDays(1));
+            saveDealScheduled(businessId, "일정 미정", DealStatus.WORK_IN_PROGRESS, null);
+            saveDealScheduled(businessId, "견적 확정", DealStatus.ESTIMATE_CONFIRMED, today);
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items.length()").value(0))
+                    .andExpect(jsonPath("$.totalCount").value(0));
+        }
+
+        @Test
+        @DisplayName("로그인한 회원의 거래만 반환한다")
+        void returnsDealsOfLoginMemberOnly() throws Exception {
+            Long businessId = saveBusiness(1L);
+            Long otherBusinessId = saveBusiness(2L);
+            LocalDate today = LocalDate.now(clock);
+            saveUnpaidDeal(businessId, "내 입금", DealStatus.PAYMENT_PENDING, today, 100_000);
+            saveDealScheduled(businessId, "내 작업", DealStatus.WORK_IN_PROGRESS, today);
+            saveUnpaidDeal(otherBusinessId, "남의 입금", DealStatus.PAYMENT_PENDING, today, 100_000);
+            saveDealScheduled(otherBusinessId, "남의 작업", DealStatus.WORK_IN_PROGRESS, today);
+
+            mockMvc.perform(get(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(jsonPath("$.items[*].name", containsInAnyOrder("내 입금", "내 작업")))
+                    .andExpect(jsonPath("$.totalCount").value(2));
+        }
+    }
+
     private Long saveBusiness(Long memberId) {
         return businessRepository.save(Business.create(memberId)).getBusinessId();
     }

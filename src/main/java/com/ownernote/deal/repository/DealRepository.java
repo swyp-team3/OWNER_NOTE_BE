@@ -115,4 +115,39 @@ public interface DealRepository extends JpaRepository<Deal, Long> {
             @Param("paymentPending") DealStatus paymentPending,
             @Param("workCompleted") DealStatus workCompleted,
             @Param("canceled") EstimateStatus canceled);
+
+    @Query("""
+            select d.dealId as dealId, d.name as name, e.customerName as customerName,
+                   d.status as status, d.paymentDueDate as paymentDueDate, e.totalAmount as totalAmount
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            join Estimate e on e.dealId = d.dealId and e.status <> :canceled
+            where b.memberId = :memberId
+              and d.status in (:paymentPending, :workCompleted)
+              and d.paymentDueDate = :date
+            order by d.dealId desc
+            """)
+    List<WorkCompletedUnpaidDealRow> findPaymentDueDealsOn(
+            @Param("memberId") Long memberId,
+            @Param("paymentPending") DealStatus paymentPending,
+            @Param("workCompleted") DealStatus workCompleted,
+            @Param("date") LocalDate date,
+            @Param("canceled") EstimateStatus canceled);
+
+    @Query("""
+            select d.dealId as dealId, d.name as name,
+                   e.customerName as customerName, d.scheduledDate as scheduledDate
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            join Estimate e on e.dealId = d.dealId and e.status <> :canceled
+            where b.memberId = :memberId
+              and d.status = :status
+              and d.scheduledDate = :date
+            order by d.dealId desc
+            """)
+    List<ScheduledDealRow> findScheduledDealsOn(
+            @Param("memberId") Long memberId,
+            @Param("status") DealStatus status,
+            @Param("date") LocalDate date,
+            @Param("canceled") EstimateStatus canceled);
 }
