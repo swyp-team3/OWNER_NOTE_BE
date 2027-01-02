@@ -73,6 +73,10 @@ public class EstimateItem extends BaseTimeEntity {
         return estimateItem;
     }
 
+    public Money calculateLineAmount() {
+        return unitPrice.multiply(quantity);
+    }
+
     void assignTo(Estimate estimate) {
         this.estimate = estimate;
     }

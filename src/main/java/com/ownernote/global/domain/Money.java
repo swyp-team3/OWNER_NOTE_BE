@@ -1,5 +1,7 @@
 package com.ownernote.global.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collection;
 
 /**
@@ -21,7 +23,23 @@ public record Money(long amount) {
         return new Money(Math.subtractExact(amount, other.amount));
     }
 
+    /** 1원 미만은 반올림한다. */
+    public Money multiply(BigDecimal multiplier) {
+        return new Money(BigDecimal.valueOf(amount).multiply(multiplier)
+                .setScale(0, RoundingMode.HALF_UP)
+                .longValueExact());
+    }
+
+    /** 1원 미만은 반올림한다. */
+    public Money divide(BigDecimal divisor) {
+        return new Money(BigDecimal.valueOf(amount).divide(divisor, 0, RoundingMode.HALF_UP).longValueExact());
+    }
+
     public boolean isPositive() {
         return amount > 0;
+    }
+
+    public boolean isGreaterThan(Money other) {
+        return amount > other.amount;
     }
 }
