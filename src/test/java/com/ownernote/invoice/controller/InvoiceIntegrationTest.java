@@ -30,9 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.CACHE_CONTROL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -241,6 +243,108 @@ class InvoiceIntegrationTest {
             mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("INVOICE_ALREADY_ISSUED"));
+        }
+    }
+
+    @Nested
+    @DisplayName("청구 건너뛰기 (POST /api/v1/deals/{dealId}/invoice/skip)")
+    class SkipInvoice {
+
+        private static final String PATH = "/api/v1/deals/{dealId}/invoice/skip";
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(post(PATH, 1L))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+
+        @Test
+        @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환하고 dealId 오류를 알려준다")
+        void rejectsNonNumericDealId() throws Exception {
+            mockMvc.perform(post(PATH, "abc").header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
+        }
+
+        @Test
+        @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환하고 다른 회원의 거래는 바꾸지 않는다")
+        void returnsNotFoundForMissingOrOthersDeal() throws Exception {
+            Long othersDealId = saveDeal(saveBusiness(2L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+
+            mockMvc.perform(post(PATH, 999_999L).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+            mockMvc.perform(post(PATH, othersDealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+
+            Deal others = dealRepository.findById(othersDealId).orElseThrow();
+            assertThat(others.getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+            assertThat(others.isInvoiceSkipped()).isFalse();
+        }
+
+        @Test
+        @DisplayName("작업 완료 거래는 본문 없이 청구/입금대기로 바꾸고 건너뜀으로 기록한다")
+        void skipsInvoiceOfWorkCompletedDeal() throws Exception {
+            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.status").value("PAYMENT_PENDING"))
+                    .andExpect(jsonPath("$.invoiceSkipped").value(true));
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
+            assertThat(deal.isInvoiceSkipped()).isTrue();
+            assertThat(deal.getStatusChangedAt()).isAfter(COMPLETED_AT);
+            assertThat(invoiceRepository.existsByDealId(dealId)).isFalse();
+        }
+
+        @Test
+        @DisplayName("건너뛴 거래는 청구서 작성 데이터를 더 이상 조회할 수 없다")
+        void blocksInvoiceContextAfterSkip() throws Exception {
+            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/v1/deals/{dealId}/invoice-context", dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = DealStatus.class, names = {"WORK_COMPLETED"}, mode = EnumSource.Mode.EXCLUDE)
+        @DisplayName("작업 완료가 아닌 거래는 409 INVALID_DEAL_STATUS를 반환하고 거래를 바꾸지 않는다")
+        void rejectsNonWorkCompletedDeal(DealStatus status) throws Exception {
+            Long dealId = saveDeal(saveBusiness(1L), status, 160_000, 50_000);
+            boolean skippedBefore = dealRepository.findById(dealId).orElseThrow().isInvoiceSkipped();
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"))
+                    .andExpect(jsonPath("$.error.retryable").value(false));
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getStatus()).isEqualTo(status);
+            assertThat(deal.isInvoiceSkipped()).isEqualTo(skippedBefore);
+        }
+
+        @Test
+        @DisplayName("이미 건너뛴 거래를 다시 건너뛰면 409 INVALID_DEAL_STATUS를 반환한다")
+        void rejectsSkippingTwice() throws Exception {
+            Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk());
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
         }
     }
 

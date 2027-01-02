@@ -19,6 +19,7 @@ import com.ownernote.invoice.controller.dto.InvoiceContextPayment;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
 import com.ownernote.invoice.controller.dto.InvoicePreviewResponse;
 import com.ownernote.invoice.controller.dto.SendInvoiceResponse;
+import com.ownernote.invoice.controller.dto.SkipInvoiceResponse;
 import com.ownernote.deal.controller.dto.WorkProgressResponse;
 import com.ownernote.payment.controller.dto.ChangePaymentDueDateRequest;
 import com.ownernote.payment.controller.dto.PaymentChangeResponse;
@@ -41,6 +42,7 @@ class ApiContractTests {
     private static final String DEALS_PATH = "/api/v1/deals";
     private static final String DEAL_DETAIL_PATH = DEALS_PATH + "/{dealId}";
     private static final String COMPLETE_WORK_PATH = DEAL_DETAIL_PATH + "/work/complete";
+    private static final String SKIP_INVOICE_PATH = DEAL_DETAIL_PATH + "/invoice/skip";
 
     private final JsonMapper mapper = JsonMapper.builder().build();
 
@@ -363,6 +365,19 @@ class ApiContractTests {
         assertThat(updated.invoiceSkipped()).isTrue();
         assertThat(deleted.invoiceSkipped()).isTrue();
         assertThat(detail.invoiceSkipped()).isFalse();
+    }
+
+    @Test
+    @DisplayName("청구 건너뛰기는 요청 본문 없이 청구/입금대기 상태와 건너뜀 여부를 반환한다")
+    void skipInvoiceHasNoRequestBodyAndReturnsSkipped() throws IOException {
+        JsonNode operation = specification().path("paths").path(SKIP_INVOICE_PATH).path("post");
+        JsonNode json = example(SKIP_INVOICE_PATH, "post", "responses/200", "example");
+        SkipInvoiceResponse response = mapper.treeToValue(json, SkipInvoiceResponse.class);
+
+        assertThat(operation.has("requestBody")).isFalse();
+        assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
+        assertThat(response.invoiceSkipped()).isTrue();
+        assertThat(serialize(response)).isEqualTo(json);
     }
 
     private CompleteWorkResponse completeWorkExample(String name) throws IOException {

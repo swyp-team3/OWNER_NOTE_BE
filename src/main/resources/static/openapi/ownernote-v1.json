@@ -6567,6 +6567,198 @@
         }
       }
     },
+    "/api/v1/deals/{dealId}/invoice/skip": {
+      "post": {
+        "tags": [
+          "청구서"
+        ],
+        "operationId": "skipInvoice",
+        "summary": "청구 건너뛰기",
+        "description": "범위 확인 · 로그인\n\n작업을 완료(WORK_COMPLETED)한 거래의 청구서를 보내지 않고 건너뜁니다. 요청 본문은 없습니다. 건너뛰면 청구·입금 대기(PAYMENT_PENDING)로 바뀌고 invoiceSkipped가 true가 됩니다. 입금 예정일은 입금 예정일 변경으로 따로 바꿉니다.\n\n한 번 건너뛴 거래는 입금 완료가 된 뒤에도 청구서를 보낼 수 없고 되돌릴 수 없습니다. 작업 완료가 아닌 거래와 이미 건너뛴 거래는 INVALID_DEAL_STATUS(409)입니다. 서버에서 거래 상태를 확인하고 한 트랜잭션에서 처리합니다.",
+        "security": [
+          {
+            "OwnerNoteBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "청구 건너뛰기를 반영한 거래 상태입니다.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkipInvoiceResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "성공 예시",
+                    "value": {
+                      "dealId": "301",
+                      "status": "PAYMENT_PENDING",
+                      "invoiceSkipped": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED · 거래 ID 형식이 올바르지 않습니다.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "거래 ID 형식 오류",
+                    "value": {
+                      "error": {
+                        "code": "VALIDATION_FAILED",
+                        "message": "입력 내용을 확인해 주세요.",
+                        "requestId": "req_example_skip_400",
+                        "retryable": false,
+                        "details": [
+                          {
+                            "field": "dealId",
+                            "code": "INVALID_VALUE"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED · 다시 로그인해 주세요.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "다시 로그인해 주세요.",
+                    "value": {
+                      "error": {
+                        "code": "UNAUTHENTICATED",
+                        "message": "다시 로그인해 주세요.",
+                        "requestId": "req_example_skip_401",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RESOURCE_NOT_FOUND · 요청한 정보를 찾을 수 없어요.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "요청한 정보를 찾을 수 없어요.",
+                    "value": {
+                      "error": {
+                        "code": "RESOURCE_NOT_FOUND",
+                        "message": "요청한 정보를 찾을 수 없어요.",
+                        "requestId": "req_example_skip_404",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "INVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "example": {
+                    "summary": "현재 거래 단계에서는 처리할 수 없어요.",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_DEAL_STATUS",
+                        "message": "현재 거래 단계에서는 처리할 수 없어요.",
+                        "requestId": "req_example_skip_409",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "dealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^\\S+$"
+            },
+            "example": "301",
+            "description": "거래 ID"
+          }
+        ]
+      }
+    },
     "/api/v1/shared/{shareToken}": {
       "get": {
         "tags": [
@@ -13832,6 +14024,30 @@
           "amount",
           "paymentMethod",
           "depositCoveredAmount"
+        ]
+      },
+      "SkipInvoiceResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dealId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "description": "거래 ID"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
+          },
+          "invoiceSkipped": {
+            "type": "boolean",
+            "description": "청구서를 건너뛴 거래이면 true입니다. 한 번 true가 되면 입금 완료가 된 뒤에도 바뀌지 않고 청구서를 보낼 수 없습니다."
+          }
+        },
+        "required": [
+          "dealId",
+          "status",
+          "invoiceSkipped"
         ]
       }
     },
