@@ -21,7 +21,6 @@ public record EstimateResponse(
         String workAddress,
         LocalDate workScheduledDate,
         List<EstimateItemResponse> items,
-        VatType vatType,
         DepositType depositType,
         Long depositAmount,
         LocalDate paymentDueDate,

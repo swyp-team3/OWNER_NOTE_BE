@@ -15,7 +15,6 @@ public record EstimateCopyResponse(
         String workAddress,
         LocalDate workScheduledDate,
         List<EstimateItemRequest> items,
-        VatType vatType,
         DepositType depositType,
         Long depositAmount,
         LocalDate paymentDueDate,

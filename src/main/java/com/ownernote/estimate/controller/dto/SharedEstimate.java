@@ -20,7 +20,6 @@ public record SharedEstimate(
         String workAddress,
         LocalDate workScheduledDate,
         List<EstimateItemResponse> items,
-        VatType vatType,
         DepositType depositType,
         Long depositAmount,
         LocalDate paymentDueDate,

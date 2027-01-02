@@ -13,6 +13,7 @@ public record EstimateItemResponse(
         BigDecimal quantity,
         String unit,
         Long unitPrice,
+        VatType vatType,
         Integer displayOrder,
         Long lineAmount
 ) {

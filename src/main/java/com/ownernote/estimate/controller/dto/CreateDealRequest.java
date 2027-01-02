@@ -25,7 +25,6 @@ public record CreateDealRequest(
         @NullOrNotBlank @Size(max = 255) String workAddress,
         LocalDate workScheduledDate,
         @NotEmpty List<@NotNull @Valid EstimateItemRequest> items,
-        @NotNull VatType vatType,
         @NotNull DepositType depositType,
         @PositiveOrZero @Max(MAX_AMOUNT) Long depositAmount,
         LocalDate paymentDueDate,

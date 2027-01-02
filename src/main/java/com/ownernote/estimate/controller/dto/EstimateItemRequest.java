@@ -22,6 +22,7 @@ public record EstimateItemRequest(
         @NotNull @Positive @Digits(integer = 9, fraction = 1) BigDecimal quantity,
         @NullOrNotBlank @Size(max = 20) String unit,
         @NotNull @PositiveOrZero @Max(DepositTerms.MAX_AMOUNT) Long unitPrice,
+        @NotNull VatType vatType,
         @Pattern(regexp = "\\S+") String catalogItemId
 ) {
 }

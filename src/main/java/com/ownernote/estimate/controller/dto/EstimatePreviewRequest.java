@@ -19,7 +19,6 @@ import java.util.List;
 public record EstimatePreviewRequest(
         @NotBlank @Size(max = 100) String title,
         @NotEmpty List<@NotNull @Valid EstimateItemRequest> items,
-        @NotNull VatType vatType,
         @NotNull DepositType depositType,
         @PositiveOrZero @Max(MAX_AMOUNT) Long depositAmount
 ) implements DepositTerms {
