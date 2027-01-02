@@ -1,5 +1,7 @@
 package com.ownernote.common.controller;
 
+import com.ownernote.auth.service.AuthError;
+import com.ownernote.auth.service.AuthException;
 import com.ownernote.common.controller.dto.ErrorDetail;
 import com.ownernote.common.controller.dto.ErrorResponse;
 import com.ownernote.common.controller.dto.FieldError;
@@ -11,8 +13,11 @@ import jakarta.servlet.ServletException;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.TransientDataAccessException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -38,7 +43,14 @@ public class GlobalExceptionHandler {
         } else {
             log.warn("[{}] {}", errorCode.code(), exception.getMessage());
         }
-        return respond(errorCode, exception.getDetails());
+        String retryAfter = exception instanceof AuthException auth ? auth.getRetryAfter() : null;
+        return respond(errorCode, exception.getDetails(), retryAfter);
+    }
+
+    @ExceptionHandler({TransientDataAccessException.class, CannotCreateTransactionException.class})
+    public ResponseEntity<ErrorResponse> handleUnavailable(Exception exception) {
+        log.error("[{}] 데이터 접근 중 일시적인 오류", AuthError.AUTH_TEMPORARILY_UNAVAILABLE.code(), exception);
+        return respond(AuthError.AUTH_TEMPORARILY_UNAVAILABLE, List.of());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -96,6 +108,10 @@ public class GlobalExceptionHandler {
         if (exception instanceof ServletException) {
             throw exception;
         }
+        return handleInternalError(exception);
+    }
+
+    public ResponseEntity<ErrorResponse> handleInternalError(Exception exception) {
         log.error("[{}] 처리하지 못한 예외", CommonErrorCode.INTERNAL_ERROR.code(), exception);
         return respond(CommonErrorCode.INTERNAL_ERROR, List.of());
     }
@@ -117,6 +133,10 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> respond(ErrorCode errorCode, List<FieldError> details) {
+        return respond(errorCode, details, null);
+    }
+
+    private ResponseEntity<ErrorResponse> respond(ErrorCode errorCode, List<FieldError> details, String retryAfter) {
         ErrorDetail detail = new ErrorDetail(
                 errorCode.code(),
                 errorCode.message(),
@@ -124,7 +144,13 @@ public class GlobalExceptionHandler {
                 errorCode.retryable(),
                 details);
 
-        return ResponseEntity.status(errorCode.status())
-                .body(new ErrorResponse(detail));
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(errorCode.status());
+        if (errorCode == CommonErrorCode.UNAUTHENTICATED || errorCode == AuthError.UNAUTHENTICATED) {
+            response.header(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        }
+        if (retryAfter != null) {
+            response.header(HttpHeaders.RETRY_AFTER, retryAfter);
+        }
+        return response.body(new ErrorResponse(detail));
     }
 }

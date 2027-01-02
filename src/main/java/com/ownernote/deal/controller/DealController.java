@@ -1,6 +1,6 @@
 package com.ownernote.deal.controller;
 
-import com.ownernote.auth.mock.LoginMember;
+import com.ownernote.auth.controller.LoginMember;
 import com.ownernote.deal.controller.dto.ChangeWorkScheduleRequest;
 import com.ownernote.deal.controller.dto.CompleteWorkResponse;
 import com.ownernote.deal.controller.dto.ConfirmWorkResponse;

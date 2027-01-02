@@ -1,5 +1,6 @@
 package com.ownernote.deal.controller;
 
+import com.ownernote.auth.service.SessionTokenService;
 import com.ownernote.business.domain.BankCode;
 import com.ownernote.business.domain.Business;
 import com.ownernote.business.repository.BusinessRepository;
@@ -20,8 +21,12 @@ import com.ownernote.estimate.domain.SendChannel;
 import com.ownernote.estimate.repository.EstimateRepository;
 import com.ownernote.estimate.repository.EstimateSendHistoryRepository;
 import com.ownernote.global.domain.Money;
+import com.ownernote.member.domain.Member;
+import com.ownernote.member.domain.OAuthProvider;
+import com.ownernote.member.repository.MemberRepository;
 import com.ownernote.support.BusinessFixture;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -62,7 +67,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CreateDealIntegrationTest {
 
     private static final String PATH = "/api/v1/deals";
-    private static final String TOKEN = "Bearer mock-1";
     private static final String MINIMAL_REQUEST = request("");
 
     @Autowired
@@ -95,10 +99,29 @@ class CreateDealIntegrationTest {
     @Autowired
     private EstimateSendHistoryRepository estimateSendHistoryRepository;
 
+    @Autowired
+    private MemberRepository memberRepository;
+
+    @Autowired
+    private SessionTokenService sessionTokenService;
+
+    private Long memberId;
+    private Long otherMemberId;
+    private String authorization;
+    private String otherAuthorization;
+
+    @BeforeEach
+    void issueLoginTokens() {
+        memberId = saveMember("create-deal-member");
+        otherMemberId = saveMember("create-deal-other-member");
+        authorization = "Bearer " + sessionTokenService.issue(memberId).accessToken();
+        otherAuthorization = "Bearer " + sessionTokenService.issue(otherMemberId).accessToken();
+    }
+
     @Test
     @DisplayName("Swagger의 요청 예시를 보내면 거래, 견적서, 발송 기록을 저장하고 공유 링크를 돌려준다")
     void createsDealFromDocumentedExample() throws Exception {
-        saveBusiness(1L);
+        saveBusiness(memberId);
 
         ResultActions result = send("send-1", documentedRequest("example"))
                 .andExpect(status().isCreated())
@@ -143,11 +166,11 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("보낸 거래는 전체 거래 목록에 보냄으로 나온다")
     void listsSentDeal() throws Exception {
-        saveBusiness(1L);
+        saveBusiness(memberId);
         send("send-1", MINIMAL_REQUEST).andExpect(status().isCreated());
         entityManager.flush();
 
-        mockMvc.perform(get(PATH).header(AUTHORIZATION, TOKEN))
+        mockMvc.perform(get(PATH).header(AUTHORIZATION, authorization))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(1))
                 .andExpect(jsonPath("$.items[0].status").value("ESTIMATE_SENT"))
@@ -157,7 +180,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("공급자 정보를 생략하면 등록한 사업장 정보를 견적서에 남긴다")
     void copiesBusinessAsSupplier() throws Exception {
-        saveBusiness(1L);
+        saveBusiness(memberId);
 
         send("send-1", MINIMAL_REQUEST).andExpect(status().isCreated());
 
@@ -176,7 +199,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("공급자 정보를 보내면 이번 견적서에만 적용하고 사업장 정보는 그대로 둔다")
     void usesSupplierOnlyForThisEstimate() throws Exception {
-        Business business = saveBusiness(1L);
+        Business business = saveBusiness(memberId);
 
         send("send-1", documentedRequest("withoutCustomer")).andExpect(status().isCreated());
 
@@ -193,7 +216,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("고객 전달 내용은 견적서에, 발송 메시지는 발송 기록에 따로 저장한다")
     void keepsCustomerNoteApartFromMessage() throws Exception {
-        saveBusiness(1L);
+        saveBusiness(memberId);
 
         send("send-1", request("\"customerNote\": \"주차비 별도\", \"workAddress\": \"서울시 작업로 1\","))
                 .andExpect(status().isCreated());
@@ -206,7 +229,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("같은 키로 다시 요청하면 거래를 새로 만들지 않고 처음 응답을 그대로 돌려준다")
     void returnsFirstResultForSameKey() throws Exception {
-        saveBusiness(1L);
+        saveBusiness(memberId);
         String firstResponse = send("send-1", MINIMAL_REQUEST)
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -224,12 +247,12 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("견적번호는 사업장마다 001부터 세고 사업장이 다르면 같은 키도 따로 처리한다")
     void numbersEstimatesPerBusiness() throws Exception {
-        saveBusiness(1L);
-        saveBusiness(2L);
+        saveBusiness(memberId);
+        saveBusiness(otherMemberId);
 
         send("send-1", MINIMAL_REQUEST).andExpect(status().isCreated());
         send("send-2", MINIMAL_REQUEST).andExpect(status().isCreated());
-        send("Bearer mock-2", "send-1", MINIMAL_REQUEST).andExpect(status().isCreated());
+        send(otherAuthorization, "send-1", MINIMAL_REQUEST).andExpect(status().isCreated());
 
         assertThat(estimateRepository.findAll()).extracting(Estimate::getEstimateNumber)
                 .containsExactly(todayNumber("001"), todayNumber("002"), todayNumber("001"));
@@ -239,7 +262,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("사업장 필수 정보가 비어 있으면 빠진 항목을 모두 알려주며 409로 응답하고 아무것도 저장하지 않는다")
     void rejectsIncompleteBusiness() throws Exception {
-        Business business = saveBusiness(1L);
+        Business business = saveBusiness(memberId);
         ReflectionTestUtils.setField(business, "accountNumber", null);
         ReflectionTestUtils.setField(business, "businessAddress", " ");
 
@@ -264,7 +287,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("내 사업장에 저장된 고객과 등록 품목은 거래와 견적 품목에 연결한다")
     void linksOwnCustomerAndCatalogItem() throws Exception {
-        Long businessId = saveBusiness(1L).getBusinessId();
+        Long businessId = saveBusiness(memberId).getBusinessId();
         Long customerId = saveCustomer(businessId);
         Long catalogItemId = saveCatalogItem(businessId);
 
@@ -278,8 +301,8 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("다른 사업장의 고객이나 등록 품목, 숫자가 아닌 ID는 해당 필드를 알려주며 400으로 응답한다")
     void rejectsReferencesOfOtherBusiness() throws Exception {
-        Long businessId = saveBusiness(1L).getBusinessId();
-        Long otherBusinessId = saveBusiness(2L).getBusinessId();
+        Long businessId = saveBusiness(memberId).getBusinessId();
+        Long otherBusinessId = saveBusiness(otherMemberId).getBusinessId();
         String customerId = saveCustomer(businessId).toString();
 
         expectInvalid(send("send-1", requestWithReferences(saveCustomer(otherBusinessId).toString(), "1")),
@@ -293,7 +316,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("은행 목록에 없는 은행명을 보내면 은행 필드를 알려주며 400으로 응답한다")
     void rejectsUnknownBank() throws Exception {
-        saveBusiness(1L);
+        saveBusiness(memberId);
 
         expectInvalid(send("send-1", documentedRequest("withoutCustomer").replace("KB국민은행", "없는은행")),
                 "supplier.bank", "INVALID_VALUE");
@@ -302,7 +325,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("직접 입력한 계약금이 합계를 넘으면 422로 응답하고 아무것도 저장하지 않는다")
     void rejectsDepositOverTotal() throws Exception {
-        saveBusiness(1L);
+        saveBusiness(memberId);
 
         send("send-1", MINIMAL_REQUEST.replace("\"depositType\": \"NONE\"",
                 "\"depositType\": \"CUSTOM\", \"depositAmount\": 88001"))
@@ -315,7 +338,7 @@ class CreateDealIntegrationTest {
     @Test
     @DisplayName("중복 요청 방지 키가 없으면 400으로 응답한다")
     void rejectsMissingKey() throws Exception {
-        expectInvalid(mockMvc.perform(post(PATH).header(AUTHORIZATION, TOKEN)
+        expectInvalid(mockMvc.perform(post(PATH).header(AUTHORIZATION, authorization)
                 .contentType(MediaType.APPLICATION_JSON).content(MINIMAL_REQUEST)), "Idempotency-Key", "REQUIRED");
     }
 
@@ -323,7 +346,7 @@ class CreateDealIntegrationTest {
     @CsvSource({"200, 201", "201, 400"})
     @DisplayName("발송 메시지는 200자까지 보낼 수 있다")
     void limitsMessageLength(int length, int expectedStatus) throws Exception {
-        saveBusiness(1L);
+        saveBusiness(memberId);
 
         send("send-1", MINIMAL_REQUEST.replace("견적서 보내드려요", "가".repeat(length)))
                 .andExpect(status().is(expectedStatus));
@@ -339,7 +362,7 @@ class CreateDealIntegrationTest {
     }
 
     private ResultActions send(String idempotencyKey, String body) throws Exception {
-        return send(TOKEN, idempotencyKey, body);
+        return send(authorization, idempotencyKey, body);
     }
 
     private ResultActions send(String token, String idempotencyKey, String body) throws Exception {
@@ -383,6 +406,10 @@ class CreateDealIntegrationTest {
 
     private String todayNumber(String sequence) {
         return "Q-" + LocalDate.now(clock).format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + sequence;
+    }
+
+    private Long saveMember(String providerUserId) {
+        return memberRepository.save(Member.create(OAuthProvider.KAKAO, providerUserId, null, null)).getMemberId();
     }
 
     private Business saveBusiness(Long memberId) {

@@ -1,5 +1,6 @@
 package com.ownernote.auth.mock;
 
+import com.ownernote.auth.controller.AccessTokenFilter;
 import com.ownernote.common.controller.dto.ErrorDetail;
 import com.ownernote.common.controller.dto.ErrorResponse;
 import com.ownernote.common.exception.CommonErrorCode;
@@ -24,8 +25,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MockAuthInterceptor implements HandlerInterceptor {
 
-    static final String MEMBER_ID_ATTRIBUTE = MockAuthInterceptor.class.getName() + ".memberId";
-
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String MOCK_TOKEN_PREFIX = "mock-";
     private static final String REQUEST_ID_MDC_KEY = "requestId";
@@ -45,7 +44,8 @@ public class MockAuthInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        request.setAttribute(MEMBER_ID_ATTRIBUTE, memberId);
+        request.setAttribute(AccessTokenFilter.MEMBER_ID, memberId);
+        MDC.put(AccessTokenFilter.MEMBER_ID, memberId.toString());
         return true;
     }
 
@@ -76,6 +76,7 @@ public class MockAuthInterceptor implements HandlerInterceptor {
                 List.of());
 
         response.setStatus(CommonErrorCode.UNAUTHENTICATED.status().value());
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(jsonMapper.writeValueAsString(new ErrorResponse(detail)));

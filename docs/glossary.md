@@ -70,6 +70,33 @@
 | 견적 열람·수락 알림 수신 여부 | `estimate_notifications_enabled` | 견적 열람·수락 알림을 받을지 여부 |
 | 입금 예정일 알림 수신 여부 | `payment_notifications_enabled` | 입금 예정일 알림을 받을지 여부 |
 
+### 인증 세션 `AuthSession` (`auth_session`)
+
+로그인할 때 발급한 서비스 토큰 한 쌍을 관리한다. 회원은 여러 세션을 가질 수 있다.
+
+| 한글명 | 컬럼 | 정의 |
+|---|---|---|
+| 액세스 토큰 해시 | `access_token_hash` | 보호 API에 사용하는 서비스 액세스 토큰의 해시 |
+| 갱신 토큰 해시 | `refresh_token_hash` | 토큰 갱신과 로그아웃에 사용하는 갱신 토큰의 해시 |
+| 액세스 토큰 만료 시각 | `access_token_expires_at` | 액세스 토큰을 사용할 수 있는 기한 |
+| 갱신 토큰 만료 시각 | `refresh_token_expires_at` | 세션의 최종 만료 시각 |
+| 세션 종료 시각 | `ended_at` | 로그아웃 또는 사용한 갱신 토큰의 재사용으로 세션이 종료된 시각 |
+
+### 사용한 갱신 토큰 `UsedRefreshToken` (`used_refresh_token`)
+
+이미 교체한 갱신 토큰의 해시를 세션 ID와 함께 보관한다. 같은 토큰이 다시 제출되면 해당 세션을 종료한다.
+
+### Apple 로그인 시도 `AppleLoginChallenge` (`apple_login_challenge`)
+
+Apple 인증 요청과 ID 토큰을 연결하는 일회용 시도다.
+
+| 한글명 | 컬럼 | 정의 |
+|---|---|---|
+| 로그인 시도 ID | `challenge_id` | Apple 로그인 시작 요청에서 발급하는 일회용 ID |
+| 일회용 값 | `nonce` | Apple 인증 요청과 ID 토큰의 값을 대조하는 데 사용 |
+| 시도 만료 시각 | `expires_at` | 로그인 시도를 사용할 수 있는 기한 |
+| 시도 사용 시각 | `consumed_at` | 일회용 값이 확인되고 로그인 시도가 사용된 시각 |
+
 ### 사업장 `Business` (`business`)
 
 회원의 공급자·계좌 정보이자 거래의 소유 단위

@@ -9,9 +9,6 @@ spring:
       ddl-auto: create-drop
 
 ownernote:
-  auth:
-    mock:
-      enabled: true
   share:
     # 로컬 확인용 주소. 운영 주소가 정해지면 배포 환경에 ownernote.share.base-url을 넣는다.
     base-url: http://localhost:3000/shared
