@@ -2360,7 +2360,7 @@
         ],
         "operationId": "createDeal",
         "summary": "첫 발송용 거래 생성",
-        "description": "P0 · 로그인\n\n카카오톡이나 문자로 보내기를 누르면 거래, 견적서, 첫 발송 요청을 한 번에 저장하고 보냄으로 표시합니다. 앱이 받은 공유 링크를 전달합니다. PDF만 저장할 때는 호출하지 않습니다.\n\n고객 이름과 연락처는 비워도 됩니다. 사업장 필수 정보가 빠지면 발송할 수 없습니다. supplier를 보내면 이번 견적서에만 적용하고 사업장 설정은 유지합니다.\n\n수량과 단가로 품목 금액을 계산하고 원 단위로 반올림합니다. 계약금을 직접 입력할 때는 depositAmount가 필요하며 합계를 넘을 수 없습니다. 같은 요청을 다시 보낼 때는 같은 Idempotency-Key를 씁니다.",
+        "description": "P0 · 로그인\n\n카카오톡이나 문자로 보내기를 누르면 거래, 견적서, 첫 발송 요청을 한 번에 저장하고 보냄으로 표시합니다. 앱이 받은 공유 링크를 전달합니다. PDF만 저장할 때는 호출하지 않습니다.\n\n고객 이름과 연락처는 비워도 됩니다. 사업장 필수 정보가 빠지면 발송할 수 없고, 빠진 항목을 details로 모두 알려줍니다. 사업장을 아직 등록하지 않았으면 details는 비어 있습니다. supplier를 보내면 이번 견적서에만 적용하고 사업장 설정은 유지합니다. bank에는 은행 목록 조회에서 받은 은행명을 보냅니다.\n\n수량과 단가로 품목 금액을 계산하고 원 단위로 반올림합니다. 계약금을 직접 입력할 때는 depositAmount가 필요하며 합계를 넘을 수 없습니다. 같은 요청을 다시 보낼 때는 같은 Idempotency-Key를 씁니다. 같은 키로 다시 보내면 거래를 새로 만들지 않고 처음 응답을 그대로 돌려줍니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -2466,7 +2466,7 @@
             }
           },
           "409": {
-            "description": "BUSINESS_REQUIRED · 발송에 필요한 사업장 정보가 비어 있습니다.",
+            "description": "BUSINESS_REQUIRED · 보내기 전에 사업장 정보를 입력해 주세요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -2482,11 +2482,11 @@
                 },
                 "examples": {
                   "example": {
-                    "summary": "사업장 정보에서 계좌번호를 입력해 주세요.",
+                    "summary": "보내기 전에 사업장 정보를 입력해 주세요.",
                     "value": {
                       "error": {
                         "code": "BUSINESS_REQUIRED",
-                        "message": "사업장 정보에서 계좌번호를 입력해 주세요.",
+                        "message": "보내기 전에 사업장 정보를 입력해 주세요.",
                         "requestId": "req_example_14_409",
                         "retryable": false,
                         "details": [
@@ -2560,10 +2560,11 @@
             "schema": {
               "type": "string",
               "minLength": 1,
+              "maxLength": 100,
               "pattern": "^\\S+$"
             },
             "example": "send-301-01",
-            "description": "중복 요청 방지를 위한 제안입니다. 같은 요청을 재시도할 때는 같은 키를 사용합니다."
+            "description": "중복 요청을 막는 값입니다. 견적서를 처음 보내는 시도마다 하나씩 만듭니다(예: UUID). 보내기를 연달아 누르거나 네트워크 오류로 같은 내용을 다시 보낼 때는 같은 키를 쓰고, 견적 내용을 바꾸거나 새 견적서를 보낼 때는 새 키를 씁니다. 같은 키로 보내면 내용이 달라도 처음 응답을 돌려줍니다."
           }
         ],
         "requestBody": {
@@ -2619,7 +2620,7 @@
                     "supplier": {
                       "displayName": "맑은 청소 출장팀",
                       "phone": "010-0000-0000",
-                      "bank": "예시은행",
+                      "bank": "KB국민은행",
                       "accountNumber": "000-000-0000",
                       "accountHolder": "김사장",
                       "representativeName": "김사장",

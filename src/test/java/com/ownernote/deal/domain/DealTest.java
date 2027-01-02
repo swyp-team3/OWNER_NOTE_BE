@@ -189,7 +189,7 @@ class DealTest {
         @Test
         @DisplayName("작업 예정일을 정해도 거래 상태와 상태 변경 일시는 그대로다")
         void keepsStatusAndStatusChangedAt() {
-            Deal deal = Deal.create(1L, null, "거래", null, null, "share-token", NOW);
+            Deal deal = Deal.create(1L, null, "거래", null, null, "share-token", "send-1", NOW);
             deal.confirmEstimate(NOW);
 
             deal.changeWorkSchedule(NEW_SCHEDULE);
@@ -491,7 +491,7 @@ class DealTest {
     }
 
     private Deal newDeal() {
-        return Deal.create(1L, null, "거래", NOW.toLocalDate().plusDays(1), LocalDate.of(2027, 1, 10), "share-token", NOW);
+        return Deal.create(1L, null, "거래", NOW.toLocalDate().plusDays(1), LocalDate.of(2027, 1, 10), "share-token", "send-1", NOW);
     }
 
     private Deal dealOf(DealStatus status) {

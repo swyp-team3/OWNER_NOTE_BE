@@ -1,7 +1,7 @@
 package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.ownernote.customer.controller.dto.CustomerType;
+import com.ownernote.customer.domain.CustomerType;
 import com.ownernote.global.validation.NullOrNotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;

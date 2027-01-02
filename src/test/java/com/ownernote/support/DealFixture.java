@@ -42,7 +42,7 @@ public final class DealFixture {
             LocalDate paymentDueDate,
             LocalDateTime changedAt
     ) {
-        Deal deal = Deal.create(businessId, null, name, scheduledDate, paymentDueDate, UUID.randomUUID().toString(), changedAt);
+        Deal deal = Deal.create(businessId, null, name, scheduledDate, paymentDueDate, UUID.randomUUID().toString(), UUID.randomUUID().toString(), changedAt);
         advanceTo(deal, status, changedAt);
         return deal;
     }
