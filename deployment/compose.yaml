@@ -10,6 +10,7 @@ services:
         required: false
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
       OWNERNOTE_AUTH_KAKAO_APP_ID: "1720564"
       OWNERNOTE_AUTH_APPLE_CLIENT_ID: com.swyp.workandpay
     secrets:

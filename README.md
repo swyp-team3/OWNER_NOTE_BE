@@ -59,6 +59,10 @@ Apple 개발자 계정의 Sign in with Apple 키로 발급한 클라이언트 �
 ## 개발 서버 소셜 로그인 설정
 
 `deployment/compose.yaml`은 GCP 개발 서버의 다음 Blue-Green 배포에 적용할 후보 설정입니다.
+개발 기간에는 `SPRING_JPA_HIBERNATE_DDL_AUTO=update`로 앱이 시작될 때 개발 DB의 테이블을 갱신합니다.
+첫 적용 전에 앱 DB 계정에 개발 스키마의 테이블 생성·변경 권한이 있는지 확인합니다.
+개발이 끝나면 값을 `none`으로 바꿉니다.
+
 앱의 카카오 ID는 `1720564`, Apple Client ID는 `com.swyp.workandpay`입니다.
 Apple Client Secret은 GCP Secret Manager의 `ownernote-dev-apple-client-secret` 버전 1을 사용합니다.
 

@@ -1,4 +1,4 @@
--- 개발 DB에 소셜 로그인 기능을 배포하기 전에 적용합니다.
+-- 자동 스키마 갱신을 사용하지 않는 DB에 소셜 로그인 테이블을 추가할 때 사용합니다.
 -- 회원 정보는 기존 member 테이블을 사용합니다.
 
 CREATE TABLE IF NOT EXISTS auth_session (
