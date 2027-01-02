@@ -45,6 +45,23 @@ public final class EstimateFixture {
     }
 
     /**
+     * 수락된 견적서를 만든다. 수락 일시와 계약금 금액을 정한다.
+     */
+    public static Estimate acceptedEstimate(
+            Long dealId,
+            String customerName,
+            long totalAmount,
+            long depositAmount,
+            LocalDateTime acceptedAt
+    ) {
+        Estimate estimate = estimate(dealId, customerName, totalAmount);
+        ReflectionTestUtils.setField(estimate, "status", EstimateStatus.ACCEPTED);
+        ReflectionTestUtils.setField(estimate, "acceptedAt", acceptedAt);
+        ReflectionTestUtils.setField(estimate, "depositAmount", new Money(depositAmount));
+        return estimate;
+    }
+
+    /**
      * 수정으로 대체되어 취소된 견적서를 만든다.
      */
     public static Estimate canceledEstimate(Long dealId, String customerName, long totalAmount) {

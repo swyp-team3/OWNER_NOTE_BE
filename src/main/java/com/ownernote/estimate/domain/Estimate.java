@@ -188,6 +188,20 @@ public class Estimate extends BaseTimeEntity {
         return remainingAmount(totalAmount, adjustmentAmount, receivedAmount);
     }
 
+    /**
+     * 입금을 주어진 순서대로 쌓으며 계약금 금액을 먼저 채울 때, 입금마다 계약금을 채운 금액을 돌려준다.
+     */
+    public List<Money> depositCoveredAmounts(List<Money> paymentAmounts) {
+        List<Money> coveredAmounts = new ArrayList<>();
+        Money uncovered = depositAmount;
+        for (Money paymentAmount : paymentAmounts) {
+            Money covered = paymentAmount.min(uncovered.max(Money.ZERO));
+            coveredAmounts.add(covered);
+            uncovered = uncovered.minus(covered);
+        }
+        return coveredAmounts;
+    }
+
     public List<EstimateItem> getItems() {
         return Collections.unmodifiableList(items);
     }

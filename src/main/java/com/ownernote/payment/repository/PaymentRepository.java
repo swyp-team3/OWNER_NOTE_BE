@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
+    List<Payment> findByDealIdOrderByPaidDateAscPaymentIdAsc(Long dealId);
+
     @Query("""
             select p.dealId as dealId, p.amount as amount
             from Payment p

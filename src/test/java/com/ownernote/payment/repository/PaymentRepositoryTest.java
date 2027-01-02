@@ -43,4 +43,26 @@ class PaymentRepositoryTest {
             paymentRepository.save(Payment.create(dealId, new Money(amount), LocalDate.of(2026, 12, 1), PaymentMethod.CASH));
         }
     }
+
+    @Nested
+    @DisplayName("거래별 입금 내역 조회")
+    class FindByDealId {
+
+        @Test
+        @DisplayName("입금일 순서로, 같은 날이면 기록 순서로 조회하고 다른 거래의 입금은 제외한다")
+        void ordersByPaidDateThenPaymentId() {
+            Payment later = paymentRepository.save(payment(1L, 10_000, LocalDate.of(2026, 12, 28)));
+            Payment earlierFirst = paymentRepository.save(payment(1L, 20_000, LocalDate.of(2026, 12, 27)));
+            Payment earlierSecond = paymentRepository.save(payment(1L, 30_000, LocalDate.of(2026, 12, 27)));
+            paymentRepository.save(payment(2L, 99_000, LocalDate.of(2026, 12, 1)));
+
+            var payments = paymentRepository.findByDealIdOrderByPaidDateAscPaymentIdAsc(1L);
+
+            assertThat(payments).containsExactly(earlierFirst, earlierSecond, later);
+        }
+
+        private Payment payment(Long dealId, long amount, LocalDate paidDate) {
+            return Payment.create(dealId, new Money(amount), paidDate, PaymentMethod.CASH);
+        }
+    }
 }
