@@ -63,10 +63,11 @@ Apple 개발자 계정의 Sign in with Apple 키로 발급한 클라이언트 �
 첫 적용 전에 앱 DB 계정에 개발 스키마의 테이블 생성·변경 권한이 있는지 확인합니다.
 개발이 끝나면 값을 `none`으로 바꿉니다.
 
-앱의 카카오 ID는 `1720564`, Apple Client ID는 `com.swyp.workandpay`입니다.
-Apple Client Secret은 GCP Secret Manager의 `ownernote-dev-apple-client-secret` 버전 1을 사용합니다.
+앱의 카카오 ID는 `1720564`, Apple Client ID는 `com.swyp.workand`입니다.
+배포 전에 같은 App ID에 연결된 키로 `sub`가 `com.swyp.workand`인 Apple Client Secret을 발급하고,
+GCP Secret Manager의 `ownernote-dev-apple-client-secret` 버전 2로 준비합니다.
 
-버전 1을 VM의 `/opt/swyp/deploy/secrets/ownernote.auth.apple.client-secret.v1`에
+버전 2를 VM의 `/opt/swyp/deploy/secrets/ownernote.auth.apple.client-secret.v2`에
 기존 DB 비밀번호와 같은 소유권 `root:10001`, 권한 `0440`으로 준비합니다. Compose는 이 파일을
 `/run/secrets/ownernote.auth.apple.client-secret`에 읽기 전용으로 마운트하고, Spring Boot의
 `prod` 프로필은 이 경로를 속성으로 읽습니다. Apple `.p8` 파일은 팀의 비밀 저장소에 보관합니다.

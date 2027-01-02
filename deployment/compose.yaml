@@ -14,7 +14,7 @@ services:
       SERVER_FORWARD_HEADERS_STRATEGY: native
       SERVER_TOMCAT_REMOTEIP_REMOTEIPHEADER: X-Real-IP
       OWNERNOTE_AUTH_KAKAO_APP_ID: "1720564"
-      OWNERNOTE_AUTH_APPLE_CLIENT_ID: com.swyp.workandpay
+      OWNERNOTE_AUTH_APPLE_CLIENT_ID: com.swyp.workand
     secrets:
       - source: mysql-password
         target: spring.datasource.password
@@ -33,7 +33,7 @@ secrets:
   mysql-password:
     file: ./secrets/spring.datasource.password
   apple-client-secret:
-    file: ./secrets/ownernote.auth.apple.client-secret.v1
+    file: ./secrets/ownernote.auth.apple.client-secret.v2
 
 networks:
   swyp-net:
