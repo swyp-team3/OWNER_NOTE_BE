@@ -1,11 +1,9 @@
 package com.ownernote.payment.controller.dto;
 
-import com.ownernote.deal.controller.dto.DealListItem;
-
 import java.util.List;
 
 public record SettlementListResponse(
-        List<DealListItem> items,
+        List<SettlementListItem> items,
         Integer page,
         Integer size,
         Integer totalCount,

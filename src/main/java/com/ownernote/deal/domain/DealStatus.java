@@ -15,4 +15,16 @@ public enum DealStatus {
     PAYMENT_COMPLETED("입금 완료");
 
     private final String displayName;
+
+    public boolean canTransitionTo(DealStatus target) {
+        return switch (this) {
+            case ESTIMATE_SENT -> target == ESTIMATE_VIEWED || target == ESTIMATE_CONFIRMED;
+            case ESTIMATE_VIEWED -> target == ESTIMATE_CONFIRMED;
+            case ESTIMATE_CONFIRMED -> target == WORK_IN_PROGRESS;
+            case WORK_IN_PROGRESS -> target == WORK_COMPLETED;
+            case WORK_COMPLETED -> target == PAYMENT_PENDING || target == PAYMENT_COMPLETED;
+            case PAYMENT_PENDING -> target == PAYMENT_COMPLETED;
+            case PAYMENT_COMPLETED -> target == PAYMENT_PENDING;
+        };
+    }
 }
