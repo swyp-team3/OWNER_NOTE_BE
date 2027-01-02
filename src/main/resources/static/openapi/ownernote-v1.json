@@ -11377,11 +11377,9 @@
           "accountNumber",
           "accountHolder",
           "representativeName",
-          "address",
-          "businessType",
-          "businessItem"
+          "address"
         ],
-        "description": "해당 문서에 표시할 공급자 정보입니다. 사업자등록번호는 선택입니다."
+        "description": "해당 문서에 표시할 공급자 정보입니다. 사업자등록번호, 업태, 종목은 선택입니다."
       },
       "EstimateResponse": {
         "type": "object",

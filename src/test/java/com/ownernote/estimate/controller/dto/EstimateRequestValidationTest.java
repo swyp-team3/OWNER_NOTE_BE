@@ -151,7 +151,7 @@ class EstimateRequestValidationTest {
         assertThat(invalidFields(request, CreateDealRequest.class)).containsExactly(
                 "customer.customerType", "customer.name",
                 "supplier.accountHolder", "supplier.accountNumber", "supplier.address", "supplier.bank",
-                "supplier.businessItem", "supplier.businessType", "supplier.displayName", "supplier.phone",
+                "supplier.displayName", "supplier.phone",
                 "supplier.representativeName");
     }
 
