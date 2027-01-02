@@ -6466,6 +6466,7 @@
                             "title": "전원 배선 교체",
                             "reason": "현장 확인 후 추가",
                             "quantity": 1,
+                            "unit": "식",
                             "unitPrice": 50000,
                             "vatType": "INCLUSIVE",
                             "supplyAmount": 45455,
@@ -6761,6 +6762,7 @@
                         "title": "전원 배선 교체",
                         "reason": "현장 확인 후 추가",
                         "quantity": 1,
+                        "unit": "식",
                         "unitPrice": 50000,
                         "vatType": "INCLUSIVE"
                       }
@@ -13022,6 +13024,13 @@
             "exclusiveMinimum": 0,
             "multipleOf": 0.1,
             "description": "수량. 0보다 크고 소수 한 자리까지 허용합니다."
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "pattern": "\\S",
+            "description": "수량 단위. 없으면 생략합니다."
           },
           "unitPrice": {
             "type": "integer",

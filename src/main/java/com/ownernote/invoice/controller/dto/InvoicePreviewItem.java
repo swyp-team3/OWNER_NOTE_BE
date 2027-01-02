@@ -36,15 +36,12 @@ public record InvoicePreviewItem(
                 item.getVatType().vatAmountOf(lineAmount).amount());
     }
 
-    /**
-     * 조정 항목의 수량 단위는 아직 저장하지 않으므로 요청에서 받은 값을 그대로 쓴다.
-     */
-    public static InvoicePreviewItem of(InvoiceAdjustment adjustment, String unit) {
+    public static InvoicePreviewItem from(InvoiceAdjustment adjustment) {
         return new InvoicePreviewItem(
                 adjustment.getTitle(),
                 AdjustmentType.valueOf(adjustment.getAdjustmentType().name()),
                 adjustment.getQuantity(),
-                unit,
+                adjustment.getUnit(),
                 adjustment.getUnitPrice().amount(),
                 adjustment.getVatType(),
                 adjustment.getSupplyAmount().amount(),

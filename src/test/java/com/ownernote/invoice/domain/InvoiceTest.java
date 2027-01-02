@@ -43,7 +43,7 @@ class InvoiceTest {
     void issuesInvoiceFromDraft() {
         Estimate estimate = EstimateFixture.estimateWithVat(1L, 727_273, 72_727);
         InvoiceAdjustment addition = InvoiceAdjustment.create(
-                AdjustmentType.ADDITION, "전원 배선 교체", null, BigDecimal.ONE, new Money(50_000), VatType.INCLUSIVE);
+                AdjustmentType.ADDITION, "전원 배선 교체", null, BigDecimal.ONE, null, new Money(50_000), VatType.INCLUSIVE);
         InvoiceDraft draft = InvoiceDraft.calculate(estimate, List.of(addition), new Money(300_000));
         LocalDateTime sendRequestedAt = LocalDateTime.of(2026, 12, 28, 16, 10);
 
@@ -67,7 +67,7 @@ class InvoiceTest {
     void totalAmountIsSupplyPlusVat() {
         Estimate estimate = EstimateFixture.estimateWithVat(1L, 727_273, 72_727);
         InvoiceAdjustment addition = InvoiceAdjustment.create(
-                AdjustmentType.ADDITION, "조정", null, BigDecimal.ONE, new Money(33_333), VatType.INCLUSIVE);
+                AdjustmentType.ADDITION, "조정", null, BigDecimal.ONE, null, new Money(33_333), VatType.INCLUSIVE);
         InvoiceDraft draft = InvoiceDraft.calculate(estimate, List.of(addition), Money.ZERO);
 
         Invoice invoice = Invoice.issue(1L, "I-20261228-1", draft, null, LocalDateTime.of(2026, 12, 28, 10, 0));
@@ -80,7 +80,7 @@ class InvoiceTest {
     void issuesInvoiceWithZeroBillingAmount() {
         Estimate estimate = EstimateFixture.estimateWithVat(1L, 800_000, 0);
         InvoiceAdjustment deduction = InvoiceAdjustment.create(
-                AdjustmentType.DEDUCTION, "할인", null, BigDecimal.ONE, new Money(500_000), VatType.NOT_APPLICABLE);
+                AdjustmentType.DEDUCTION, "할인", null, BigDecimal.ONE, null, new Money(500_000), VatType.NOT_APPLICABLE);
         InvoiceDraft draft = InvoiceDraft.calculate(estimate, List.of(deduction), new Money(300_000));
 
         Invoice invoice = Invoice.issue(1L, "I-20261228-1", draft, null, LocalDateTime.of(2026, 12, 28, 10, 0));

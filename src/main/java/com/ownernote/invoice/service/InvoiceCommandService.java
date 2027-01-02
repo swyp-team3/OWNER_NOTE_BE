@@ -52,6 +52,7 @@ public class InvoiceCommandService {
                         adjustment.title(),
                         adjustment.reason(),
                         adjustment.quantity(),
+                        adjustment.unit(),
                         new Money(adjustment.unitPrice()),
                         adjustment.vatType()))
                 .toList();

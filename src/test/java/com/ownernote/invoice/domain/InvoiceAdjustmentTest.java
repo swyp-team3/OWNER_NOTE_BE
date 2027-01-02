@@ -16,9 +16,10 @@ class InvoiceAdjustmentTest {
     void keepsGivenValues() {
         InvoiceAdjustment adjustment = InvoiceAdjustment.create(
                 AdjustmentType.ADDITION, "전원 배선 교체", "현장 확인 후 추가",
-                BigDecimal.ONE, new Money(50_000), VatType.EXCLUSIVE);
+                BigDecimal.ONE, "식", new Money(50_000), VatType.EXCLUSIVE);
 
         assertThat(adjustment.getAdjustmentType()).isEqualTo(AdjustmentType.ADDITION);
+        assertThat(adjustment.getUnit()).isEqualTo("식");
         assertThat(adjustment.getTitle()).isEqualTo("전원 배선 교체");
         assertThat(adjustment.getReason()).isEqualTo("현장 확인 후 추가");
         assertThat(adjustment.getQuantity()).isEqualByComparingTo("1");
@@ -80,7 +81,7 @@ class InvoiceAdjustmentTest {
     @DisplayName("차감 항목도 금액은 양수로 보관하고 공급가액과 세액도 같은 방식으로 나눈다")
     void keepsDeductionAmountPositive() {
         InvoiceAdjustment adjustment = InvoiceAdjustment.create(
-                AdjustmentType.DEDUCTION, "할인", null, BigDecimal.ONE, new Money(11_000), VatType.INCLUSIVE);
+                AdjustmentType.DEDUCTION, "할인", null, BigDecimal.ONE, null, new Money(11_000), VatType.INCLUSIVE);
 
         assertThat(adjustment.getAmount()).isEqualTo(new Money(11_000));
         assertThat(adjustment.getSupplyAmount()).isEqualTo(new Money(10_000));
@@ -100,13 +101,13 @@ class InvoiceAdjustmentTest {
     @DisplayName("차감 항목의 부호 있는 공급가액과 세액은 음수다")
     void deductionHasNegativeSignedAmounts() {
         InvoiceAdjustment adjustment = InvoiceAdjustment.create(
-                AdjustmentType.DEDUCTION, "할인", null, BigDecimal.ONE, new Money(11_000), VatType.INCLUSIVE);
+                AdjustmentType.DEDUCTION, "할인", null, BigDecimal.ONE, null, new Money(11_000), VatType.INCLUSIVE);
 
         assertThat(adjustment.signedSupplyAmount()).isEqualTo(new Money(-10_000));
         assertThat(adjustment.signedVatAmount()).isEqualTo(new Money(-1_000));
     }
 
     private static InvoiceAdjustment addition(BigDecimal quantity, long unitPrice, VatType vatType) {
-        return InvoiceAdjustment.create(AdjustmentType.ADDITION, "조정", null, quantity, new Money(unitPrice), vatType);
+        return InvoiceAdjustment.create(AdjustmentType.ADDITION, "조정", null, quantity, null, new Money(unitPrice), vatType);
     }
 }

@@ -28,10 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -84,6 +84,7 @@ public class InvoiceQueryService {
                         adjustment.title(),
                         adjustment.reason(),
                         adjustment.quantity(),
+                        adjustment.unit(),
                         new Money(adjustment.unitPrice()),
                         adjustment.vatType()))
                 .toList();
@@ -100,12 +101,10 @@ public class InvoiceQueryService {
                 ? payments.get(depositCompletedIndex.getAsInt()).getPaidDate()
                 : null;
 
-        List<InvoicePreviewItem> items = new ArrayList<>(estimate.getItems().stream()
-                .map(InvoicePreviewItem::from)
-                .toList());
-        IntStream.range(0, adjustments.size())
-                .mapToObj(index -> InvoicePreviewItem.of(adjustments.get(index), request.adjustments().get(index).unit()))
-                .forEach(items::add);
+        List<InvoicePreviewItem> items = Stream.concat(
+                        estimate.getItems().stream().map(InvoicePreviewItem::from),
+                        adjustments.stream().map(InvoicePreviewItem::from))
+                .toList();
 
         return new InvoicePreviewResponse(
                 estimate.getCustomerName(),

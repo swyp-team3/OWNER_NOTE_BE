@@ -163,6 +163,6 @@ class InvoiceDraftTest {
     }
 
     private static InvoiceAdjustment adjustment(AdjustmentType type, long unitPrice, VatType vatType) {
-        return InvoiceAdjustment.create(type, "조정", null, BigDecimal.ONE, new Money(unitPrice), vatType);
+        return InvoiceAdjustment.create(type, "조정", null, BigDecimal.ONE, null, new Money(unitPrice), vatType);
     }
 }

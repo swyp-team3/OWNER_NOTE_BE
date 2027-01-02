@@ -394,7 +394,7 @@ class InvoiceIntegrationTest {
 
             mockMvc.perform(send(dealId, """
                             {"adjustments": [{"adjustmentType": "ADDITION", "title": "전원 배선 교체",
-                             "reason": "현장 확인 후 추가", "quantity": 1, "unitPrice": 50000, "vatType": "INCLUSIVE"}],
+                             "reason": "현장 확인 후 추가", "quantity": 1, "unit": "식", "unitPrice": 50000, "vatType": "INCLUSIVE"}],
                              "customerNote": "배선 교체 비용이 추가되었습니다."}"""))
                     .andExpect(status().isOk())
                     .andExpect(header().string(CACHE_CONTROL, "no-store"))
@@ -412,6 +412,7 @@ class InvoiceIntegrationTest {
                     .andExpect(jsonPath("$.invoice.adjustments[0].adjustmentType").value("ADDITION"))
                     .andExpect(jsonPath("$.invoice.adjustments[0].title").value("전원 배선 교체"))
                     .andExpect(jsonPath("$.invoice.adjustments[0].reason").value("현장 확인 후 추가"))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].unit").value("식"))
                     .andExpect(jsonPath("$.invoice.adjustments[0].amount").value(50_000))
                     .andExpect(jsonPath("$.invoice.adjustments[0].supplyAmount").value(45_455))
                     .andExpect(jsonPath("$.invoice.adjustments[0].vatAmount").value(4_545))
@@ -434,7 +435,9 @@ class InvoiceIntegrationTest {
             Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 727_273, 72_727, TODAY.plusDays(3));
             savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.BANK_TRANSFER);
 
-            String response = mockMvc.perform(send(dealId, additionBody(VatType.INCLUSIVE, 50_000, "")))
+            String response = mockMvc.perform(send(dealId, """
+                            {"adjustments": [{"adjustmentType": "ADDITION", "title": "필터 교체",
+                             "quantity": 1, "unit": "식", "unitPrice": 50000, "vatType": "INCLUSIVE"}]}"""))
                     .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
             String invoiceId = JsonPath.read(response, "$.invoice.invoiceId");
@@ -449,6 +452,7 @@ class InvoiceIntegrationTest {
             assertThat(invoice.getSendRequestedAt()).isNotNull();
             assertThat(invoice.getAdjustments()).hasSize(1);
             assertThat(invoice.getAdjustments().getFirst().getInvoice()).isSameAs(invoice);
+            assertThat(invoice.getAdjustments().getFirst().getUnit()).isEqualTo("식");
         }
 
         @Test
@@ -465,6 +469,19 @@ class InvoiceIntegrationTest {
                     .andExpect(jsonPath("$.invoice.invoiceAmount").value(550_000))
                     .andExpect(jsonPath("$.invoice.adjustments[0].supplyAmount").value(50_000))
                     .andExpect(jsonPath("$.invoice.adjustments[0].vatAmount").value(0));
+        }
+
+        @Test
+        @DisplayName("수량 단위를 보내지 않으면 조정 항목 응답에서 단위를 생략한다")
+        void omitsUnitWhenNotSent() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, "")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.adjustments[0].unit").doesNotExist());
+
+            Invoice invoice = invoiceRepository.findAll().getFirst();
+            assertThat(invoice.getAdjustments().getFirst().getUnit()).isNull();
         }
 
         @Test

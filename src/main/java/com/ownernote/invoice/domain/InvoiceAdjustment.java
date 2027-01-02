@@ -96,6 +96,7 @@ public class InvoiceAdjustment extends BaseTimeEntity {
             String title,
             String reason,
             BigDecimal quantity,
+            String unit,
             Money unitPrice,
             VatType vatType
     ) {
@@ -107,6 +108,7 @@ public class InvoiceAdjustment extends BaseTimeEntity {
                 .title(title)
                 .reason(reason)
                 .quantity(quantity)
+                .unit(unit)
                 .unitPrice(unitPrice)
                 .vatType(vatType)
                 .supplyAmount(supplyAmount)
