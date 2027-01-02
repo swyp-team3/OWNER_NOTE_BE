@@ -24,6 +24,7 @@ import org.springframework.http.server.PathContainer;
 import org.springframework.http.server.RequestPath;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.util.NumberUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
@@ -111,12 +112,14 @@ public class AccessTokenFilter extends OncePerRequestFilter {
         if (match == null || DEAL_LISTS.matches(path)) {
             return;
         }
+        Long dealId;
         try {
-            Long dealId = Long.valueOf(match.getUriVariables().get("dealId"));
-            deals.requireOwnedDeal(memberId, dealId);
-        } catch (NumberFormatException exception) {
-            throw new AuthException(AuthError.RESOURCE_NOT_FOUND);
+            dealId = NumberUtils.parseNumber(match.getUriVariables().get("dealId"), Long.class);
+        } catch (IllegalArgumentException exception) {
+            // 잘못된 경로 변수는 MVC에서 다른 입력과 같은 검증 오류로 처리한다.
+            return;
         }
+        deals.requireOwnedDeal(memberId, dealId);
     }
 
     private void writeError(HttpServletResponse response, ResponseEntity<ErrorResponse> error) throws IOException {

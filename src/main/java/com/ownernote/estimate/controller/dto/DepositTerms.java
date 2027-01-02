@@ -1,5 +1,7 @@
 package com.ownernote.estimate.controller.dto;
 
+import com.ownernote.estimate.domain.DepositType;
+
 /**
  * 계약금 방식과 직접 입력 금액을 함께 받는 요청.
  */

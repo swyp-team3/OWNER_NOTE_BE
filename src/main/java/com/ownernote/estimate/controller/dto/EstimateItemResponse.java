@@ -1,6 +1,8 @@
 package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.ownernote.estimate.domain.EstimateItem;
+import com.ownernote.global.domain.VatType;
 
 import java.math.BigDecimal;
 
@@ -13,7 +15,20 @@ public record EstimateItemResponse(
         BigDecimal quantity,
         String unit,
         Long unitPrice,
+        VatType vatType,
         Integer displayOrder,
         Long lineAmount
 ) {
+
+    public static EstimateItemResponse from(EstimateItem item) {
+        return new EstimateItemResponse(
+                item.getName(),
+                item.getQuantity(),
+                item.getUnit(),
+                item.getUnitPrice().amount(),
+                item.getVatType(),
+                item.getDisplayOrder(),
+                item.calculateLineAmount().amount()
+        );
+    }
 }

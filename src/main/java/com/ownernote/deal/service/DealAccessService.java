@@ -14,7 +14,7 @@ public class DealAccessService {
     private final DealRepository deals;
 
     public Deal requireOwnedDeal(Long memberId, Long dealId) {
-        return deals.findByMemberIdAndDealId(memberId, dealId)
+        return deals.findByDealIdAndMemberId(dealId, memberId)
                 .orElseThrow(() -> new AuthException(AuthError.RESOURCE_NOT_FOUND));
     }
 }

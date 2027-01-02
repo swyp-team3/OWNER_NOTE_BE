@@ -2,12 +2,13 @@ package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import com.ownernote.estimate.domain.DepositType;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * 생략 가능한 필드: acceptedBy, acceptedAt, workAddress, workScheduledAt, paymentDueDate, customerNote, firstViewedAt
+ * 생략 가능한 필드: acceptedBy, acceptedAt, workAddress, workScheduledDate, paymentDueDate, customerNote, firstViewedAt
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record EstimateResponse(
@@ -19,9 +20,8 @@ public record EstimateResponse(
         String estimateNumber,
         String title,
         String workAddress,
-        OffsetDateTime workScheduledAt,
+        LocalDate workScheduledDate,
         List<EstimateItemResponse> items,
-        VatType vatType,
         DepositType depositType,
         Long depositAmount,
         LocalDate paymentDueDate,

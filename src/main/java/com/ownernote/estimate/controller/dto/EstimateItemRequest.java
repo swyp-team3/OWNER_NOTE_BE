@@ -1,6 +1,7 @@
 package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.ownernote.global.domain.VatType;
 import com.ownernote.global.validation.NullOrNotBlank;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -22,6 +23,7 @@ public record EstimateItemRequest(
         @NotNull @Positive @Digits(integer = 9, fraction = 1) BigDecimal quantity,
         @NullOrNotBlank @Size(max = 20) String unit,
         @NotNull @PositiveOrZero @Max(DepositTerms.MAX_AMOUNT) Long unitPrice,
+        @NotNull VatType vatType,
         @Pattern(regexp = "\\S+") String catalogItemId
 ) {
 }

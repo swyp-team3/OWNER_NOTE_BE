@@ -4,7 +4,6 @@ import com.ownernote.business.domain.BankCode;
 import com.ownernote.customer.domain.CustomerType;
 import com.ownernote.global.domain.BaseTimeEntity;
 import com.ownernote.global.domain.Money;
-import com.ownernote.global.domain.VatType;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -85,11 +84,7 @@ public class Estimate extends BaseTimeEntity {
 
     private String workAddress;
 
-    private LocalDateTime scheduledAt;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private VatType vatType;
+    private LocalDate scheduledDate;
 
     @Column(nullable = false)
     private Money supplyAmount;
@@ -142,8 +137,7 @@ public class Estimate extends BaseTimeEntity {
             String customerCompanyName,
             String customerRegistrationNumber,
             String workAddress,
-            LocalDateTime scheduledAt,
-            VatType vatType,
+            LocalDate scheduledDate,
             Money supplyAmount,
             Money vatAmount,
             Money totalAmount,
@@ -171,8 +165,7 @@ public class Estimate extends BaseTimeEntity {
         this.customerCompanyName = customerCompanyName;
         this.customerRegistrationNumber = customerRegistrationNumber;
         this.workAddress = workAddress;
-        this.scheduledAt = scheduledAt;
-        this.vatType = vatType;
+        this.scheduledDate = scheduledDate;
         this.supplyAmount = supplyAmount;
         this.vatAmount = vatAmount;
         this.totalAmount = totalAmount;
@@ -182,6 +175,17 @@ public class Estimate extends BaseTimeEntity {
         this.message = message;
         this.status = EstimateStatus.SENT;
         addItems(items);
+    }
+
+    /**
+     * 남은 돈 = 견적서 합계 + 추가 금액 − 차감 금액 − 이미 받은 돈. 조정 금액은 추가를 더하고 차감을 뺀 값이다.
+     */
+    public static Money remainingAmount(Money totalAmount, Money adjustmentAmount, Money receivedAmount) {
+        return totalAmount.plus(adjustmentAmount).minus(receivedAmount);
+    }
+
+    public Money remainingAmount(Money adjustmentAmount, Money receivedAmount) {
+        return remainingAmount(totalAmount, adjustmentAmount, receivedAmount);
     }
 
     public List<EstimateItem> getItems() {

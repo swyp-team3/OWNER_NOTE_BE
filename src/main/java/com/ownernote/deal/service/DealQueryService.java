@@ -16,6 +16,7 @@ import com.ownernote.deal.controller.dto.WorkInProgressDealListResponse;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.repository.DealRepository;
 import com.ownernote.deal.repository.WorkCompletedUnpaidDealRow;
+import com.ownernote.estimate.domain.Estimate;
 import com.ownernote.estimate.domain.EstimateStatus;
 import com.ownernote.global.domain.Money;
 import com.ownernote.invoice.repository.InvoiceAdjustmentRow;
@@ -66,7 +67,7 @@ public class DealQueryService {
         List<EstimateConfirmedDealListItem> items = dealRepository
                 .findDealsByStatusOrderedBySchedule(memberId, DealStatus.ESTIMATE_CONFIRMED, EstimateStatus.CANCELED)
                 .stream()
-                .map(row -> EstimateConfirmedDealListItem.of(row, clock.getZone()))
+                .map(row -> EstimateConfirmedDealListItem.of(row))
                 .toList();
 
         return EstimateConfirmedDealListResponse.of(items);
@@ -76,7 +77,7 @@ public class DealQueryService {
         List<WorkInProgressDealListItem> items = dealRepository
                 .findDealsByStatusOrderedBySchedule(memberId, DealStatus.WORK_IN_PROGRESS, EstimateStatus.CANCELED)
                 .stream()
-                .map(row -> WorkInProgressDealListItem.of(row, clock.getZone()))
+                .map(row -> WorkInProgressDealListItem.of(row))
                 .toList();
 
         return WorkInProgressDealListResponse.of(items);
@@ -93,9 +94,10 @@ public class DealQueryService {
         List<WorkCompletedUnpaidDealListItem> items = rows.stream()
                 .map(row -> WorkCompletedUnpaidDealListItem.of(
                         row,
-                        row.getTotalAmount()
-                                .plus(adjustmentAmounts.getOrDefault(row.getDealId(), Money.ZERO))
-                                .minus(receivedAmounts.getOrDefault(row.getDealId(), Money.ZERO)),
+                        Estimate.remainingAmount(
+                                row.getTotalAmount(),
+                                adjustmentAmounts.getOrDefault(row.getDealId(), Money.ZERO),
+                                receivedAmounts.getOrDefault(row.getDealId(), Money.ZERO)),
                         today))
                 .toList();
 
@@ -122,8 +124,8 @@ public class DealQueryService {
         dealRepository.countByStatus(memberId)
                 .forEach(count -> countsByStatus.put(count.getStatus(), count.getDealCount()));
 
-        long scheduledTodayCount = dealRepository.countScheduledBetween(
-                memberId, DealStatus.WORK_IN_PROGRESS, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        long scheduledTodayCount = dealRepository.countScheduledOn(
+                memberId, DealStatus.WORK_IN_PROGRESS, today);
         long overdueCount = dealRepository.countPaymentDueBefore(memberId, DealStatus.PAYMENT_PENDING, today);
 
         return DealSummaryResponse.of(countsByStatus, scheduledTodayCount, overdueCount);

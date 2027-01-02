@@ -21,13 +21,13 @@ import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -35,8 +35,9 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -58,7 +59,7 @@ class AccessTokenTests {
 
     private static final String DEAL = "/api/v1/deals/{dealId}";
     private static final String ME = "/api/v1/members/me";
-    private static final LocalDateTime SCHEDULE = LocalDateTime.of(2027, 1, 2, 10, 0);
+    private static final LocalDate SCHEDULE = LocalDate.of(2027, 1, 2);
 
     @Autowired
     private SessionTokenService tokens;
@@ -86,7 +87,7 @@ class AccessTokenTests {
         otherMemberId = other.getMemberId();
         Business business = Business.create(owner.getMemberId());
         entities.persist(business);
-        deal = DealFixture.deal(business.getBusinessId(), "내 거래", DealStatus.ESTIMATE_SENT, null, null);
+        deal = DealFixture.deal(business.getBusinessId(), "내 거래", DealStatus.ESTIMATE_CONFIRMED, null, null);
         entities.persist(deal);
         ownerToken = tokens.issue(owner.getMemberId()).accessToken();
         otherToken = tokens.issue(other.getMemberId()).accessToken();
@@ -100,10 +101,11 @@ class AccessTokenTests {
         Long id = deal.getDealId();
         mvc.perform(authorized(get(DEAL, id), ownerToken))
                 .andExpect(status().isOk()).andExpect(content().string("내 거래"));
-        mvc.perform(authorized(patch(DEAL + "/work-schedule", id), ownerToken))
+        mvc.perform(scheduleRequest(id, ownerToken))
                 .andExpect(status().isOk());
+        entities.flush();
         entities.clear();
-        assertThat(entities.find(Deal.class, id).getScheduledAt()).isEqualTo(SCHEDULE);
+        assertThat(entities.find(Deal.class, id).getScheduledDate()).isEqualTo(SCHEDULE);
         assertThat(MDC.get("memberId")).isNull();
     }
 
@@ -113,9 +115,9 @@ class AccessTokenTests {
         Long id = deal.getDealId();
         assertError(authorized(get(DEAL, id), otherToken), 404, "RESOURCE_NOT_FOUND");
         assertError(authorized(get(DEAL, Long.MAX_VALUE), ownerToken), 404, "RESOURCE_NOT_FOUND");
-        assertError(authorized(patch(DEAL + "/work-schedule", id), otherToken), 404, "RESOURCE_NOT_FOUND");
+        assertError(scheduleRequest(id, otherToken), 404, "RESOURCE_NOT_FOUND");
         entities.clear();
-        assertThat(entities.find(Deal.class, id).getScheduledAt()).isNull();
+        assertThat(entities.find(Deal.class, id).getScheduledDate()).isNull();
     }
 
     @Test
@@ -186,6 +188,12 @@ class AccessTokenTests {
         return request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }
 
+    private MockHttpServletRequestBuilder scheduleRequest(Long dealId, String token) {
+        return authorized(patch(DEAL + "/work-schedule", dealId), token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("workScheduledDate", SCHEDULE.toString())));
+    }
+
     private void assertUnauthenticated(MockHttpServletRequestBuilder request) throws Exception {
         assertError(request, 401, "UNAUTHENTICATED").andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"));
     }
@@ -216,7 +224,7 @@ class AccessTokenTests {
         }
     }
 
-    // 거래 기능 구현 전에도 공통 권한 검사가 실제 조회와 수정에 앞서 실행되는지 확인한다.
+    // 거래 상세와 공유 문서가 구현되기 전에도 읽기 권한 검사를 확인한다.
     @TestComponent
     @RestController
     static class DealTestController {
@@ -243,9 +251,5 @@ class AccessTokenTests {
             return jdbc.queryForObject("select name from deal where deal_id = ?", String.class, dealId);
         }
 
-        @PatchMapping(DEAL + "/work-schedule")
-        void changeSchedule(@PathVariable("dealId") Long dealId) {
-            jdbc.update("update deal set scheduled_at = ? where deal_id = ?", SCHEDULE, dealId);
-        }
     }
 }
