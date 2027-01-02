@@ -82,6 +82,30 @@ class EstimateTest {
             assertThat(estimateWithDeposit(50_000).depositCoveredAmounts(List.of())).isEmpty();
         }
 
+        @Test
+        @DisplayName("입금을 쌓다가 계약금이 모두 채워지는 입금의 위치를 돌려준다")
+        void findsPaymentThatCompletesDeposit() {
+            assertThat(estimateWithDeposit(50_000).depositCompletedIndex(moneys(30_000, 40_000, 100_000)))
+                    .hasValue(1);
+            assertThat(estimateWithDeposit(50_000).depositCompletedIndex(moneys(50_000, 10_000)))
+                    .hasValue(0);
+            assertThat(estimateWithDeposit(50_000).depositCompletedIndex(moneys(120_000)))
+                    .hasValue(0);
+        }
+
+        @Test
+        @DisplayName("계약금을 아직 다 채우지 못했으면 위치가 없다")
+        void hasNoCompletionWhenDepositIsNotFilled() {
+            assertThat(estimateWithDeposit(50_000).depositCompletedIndex(moneys(30_000, 10_000))).isEmpty();
+            assertThat(estimateWithDeposit(50_000).depositCompletedIndex(List.of())).isEmpty();
+        }
+
+        @Test
+        @DisplayName("계약금이 0원이면 입금이 있어도 위치가 없다")
+        void hasNoCompletionWhenDepositIsZero() {
+            assertThat(estimateWithDeposit(0).depositCompletedIndex(moneys(30_000))).isEmpty();
+        }
+
         private Estimate estimateWithDeposit(long depositAmount) {
             return Estimate.builder()
                     .depositAmount(new Money(depositAmount))

@@ -138,6 +138,30 @@ class InvoiceDraftTest {
         assertThat(draft.totalAmount()).isEqualTo(new Money(856_000));
     }
 
+    @Test
+    @DisplayName("빼는 금액은 차감 항목의 부가세 포함 금액만 더한 값이다")
+    void sumsOnlyDeductionAmounts() {
+        Estimate estimate = EstimateFixture.estimateWithVat(1L, 800_000, 0);
+        InvoiceAdjustment addition = adjustment(AdjustmentType.ADDITION, 30_000, VatType.NOT_APPLICABLE);
+        InvoiceAdjustment smallDeduction = adjustment(AdjustmentType.DEDUCTION, 5_000, VatType.NOT_APPLICABLE);
+        InvoiceAdjustment exclusiveDeduction = adjustment(AdjustmentType.DEDUCTION, 10_000, VatType.EXCLUSIVE);
+
+        InvoiceDraft draft = InvoiceDraft.calculate(
+                estimate, List.of(addition, smallDeduction, exclusiveDeduction), Money.ZERO);
+
+        assertThat(draft.deductionAmount()).isEqualTo(new Money(16_000));
+    }
+
+    @Test
+    @DisplayName("차감 항목이 없으면 빼는 금액은 0원이다")
+    void hasZeroDeductionAmountWithoutDeductions() {
+        Estimate estimate = EstimateFixture.estimateWithVat(1L, 800_000, 0);
+
+        InvoiceDraft draft = InvoiceDraft.calculate(estimate, List.of(), Money.ZERO);
+
+        assertThat(draft.deductionAmount()).isEqualTo(Money.ZERO);
+    }
+
     private static InvoiceAdjustment adjustment(AdjustmentType type, long unitPrice, VatType vatType) {
         return InvoiceAdjustment.create(type, "조정", null, BigDecimal.ONE, new Money(unitPrice), vatType);
     }

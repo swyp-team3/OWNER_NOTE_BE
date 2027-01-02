@@ -170,12 +170,19 @@ public class Deal extends BaseTimeEntity {
      * 입금 예정일을 바꾼다. 지난 날짜는 받을 수 없고, null이면 입금 예정일을 해제한다.
      */
     public void changePaymentDueDate(LocalDate paymentDueDate, LocalDate today) {
+        validatePaymentDueDate(paymentDueDate, today);
+        this.paymentDueDate = paymentDueDate;
+    }
+
+    /**
+     * 입금 예정일로 정할 수 있는 날짜인지 확인한다. 거래는 바꾸지 않는다.
+     */
+    public static void validatePaymentDueDate(LocalDate paymentDueDate, LocalDate today) {
         if (paymentDueDate != null && paymentDueDate.isBefore(today)) {
             throw new BusinessException(
                     DealErrorCode.PAST_DUE_DATE,
                     List.of(new FieldError("paymentDueDate", FieldErrorCode.INVALID_VALUE)));
         }
-        this.paymentDueDate = paymentDueDate;
     }
 
     public void skipInvoice(LocalDateTime changedAt) {

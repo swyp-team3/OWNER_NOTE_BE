@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.OptionalInt;
 
 @Getter
 @Entity
@@ -186,6 +187,25 @@ public class Estimate extends BaseTimeEntity {
 
     public Money remainingAmount(Money adjustmentAmount, Money receivedAmount) {
         return remainingAmount(totalAmount, adjustmentAmount, receivedAmount);
+    }
+
+    /**
+     * 입금을 주어진 순서대로 쌓다가 계약금이 모두 채워지는 입금의 위치를 돌려준다.
+     * 계약금이 0원이거나 아직 다 채우지 못했으면 비어 있다.
+     */
+    public OptionalInt depositCompletedIndex(List<Money> paymentAmounts) {
+        if (!depositAmount.isPositive()) {
+            return OptionalInt.empty();
+        }
+        List<Money> coveredAmounts = depositCoveredAmounts(paymentAmounts);
+        Money filled = Money.ZERO;
+        for (int index = 0; index < coveredAmounts.size(); index++) {
+            filled = filled.plus(coveredAmounts.get(index));
+            if (filled.equals(depositAmount)) {
+                return OptionalInt.of(index);
+            }
+        }
+        return OptionalInt.empty();
     }
 
     /**

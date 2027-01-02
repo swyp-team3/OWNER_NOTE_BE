@@ -40,4 +40,14 @@ public record InvoiceDraft(
         }
         return new InvoiceDraft(supply, vat, total, paidAmount, billing, List.copyOf(adjustments));
     }
+
+    /**
+     * 빼는 금액. 차감 항목의 부가세 포함 금액을 모두 더한 값이다.
+     */
+    public Money deductionAmount() {
+        return Money.sum(adjustments.stream()
+                .filter(adjustment -> adjustment.getAdjustmentType() == AdjustmentType.DEDUCTION)
+                .map(InvoiceAdjustment::getAmount)
+                .toList());
+    }
 }

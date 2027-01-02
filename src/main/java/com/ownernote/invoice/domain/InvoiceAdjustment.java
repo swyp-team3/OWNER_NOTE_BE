@@ -46,6 +46,9 @@ public class InvoiceAdjustment extends BaseTimeEntity {
     @Column(precision = 10, scale = 1)
     private BigDecimal quantity;
 
+    @Column(length = 20)
+    private String unit;
+
     private Money unitPrice;
 
     @Enumerated(EnumType.STRING)
@@ -65,6 +68,7 @@ public class InvoiceAdjustment extends BaseTimeEntity {
             String title,
             String reason,
             BigDecimal quantity,
+            String unit,
             Money unitPrice,
             VatType vatType,
             Money supplyAmount,
@@ -75,6 +79,7 @@ public class InvoiceAdjustment extends BaseTimeEntity {
         this.title = title;
         this.reason = reason;
         this.quantity = quantity;
+        this.unit = unit;
         this.unitPrice = unitPrice;
         this.vatType = vatType;
         this.supplyAmount = supplyAmount;

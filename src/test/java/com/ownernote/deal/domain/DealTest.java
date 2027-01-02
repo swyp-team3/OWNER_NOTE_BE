@@ -489,6 +489,24 @@ class DealTest {
         }
 
         @Test
+        @DisplayName("입금 예정일 검증은 지난 날짜만 PAST_DUE_DATE로 거절하고 오늘, 미래, null은 통과한다")
+        void validatesPaymentDueDateWithoutChangingDeal() {
+            Deal deal = newDeal();
+            LocalDate before = deal.getPaymentDueDate();
+
+            Deal.validatePaymentDueDate(TODAY, TODAY);
+            Deal.validatePaymentDueDate(TODAY.plusDays(1), TODAY);
+            Deal.validatePaymentDueDate(null, TODAY);
+            assertThatThrownBy(() -> Deal.validatePaymentDueDate(TODAY.minusDays(1), TODAY))
+                    .isInstanceOfSatisfying(BusinessException.class, e -> {
+                        assertThat(e.getErrorCode()).isEqualTo(DealErrorCode.PAST_DUE_DATE);
+                        assertThat(e.getDetails())
+                                .containsExactly(new FieldError("paymentDueDate", FieldErrorCode.INVALID_VALUE));
+                    });
+            assertThat(deal.getPaymentDueDate()).isEqualTo(before);
+        }
+
+        @Test
         @DisplayName("null을 넘기면 입금 예정일을 해제한다")
         void clearsPaymentDueDate() {
             Deal deal = newDeal();
