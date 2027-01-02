@@ -102,7 +102,7 @@ public class GlobalExceptionHandler {
 
     private FieldErrorCode toFieldErrorCode(String constraint) {
         return switch (constraint == null ? "" : constraint) {
-            case "NotNull" -> FieldErrorCode.REQUIRED;
+            case "NotNull", "ValidDepositAmount" -> FieldErrorCode.REQUIRED;
             case "NotBlank", "NotEmpty" -> FieldErrorCode.BLANK;
             case "Size", "Length" -> FieldErrorCode.MAX_LENGTH_EXCEEDED;
             default -> FieldErrorCode.INVALID_VALUE;

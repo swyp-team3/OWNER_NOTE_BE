@@ -4,7 +4,6 @@ import com.ownernote.business.domain.BankCode;
 import com.ownernote.customer.domain.CustomerType;
 import com.ownernote.global.domain.BaseTimeEntity;
 import com.ownernote.global.domain.Money;
-import com.ownernote.global.domain.VatType;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -87,10 +86,6 @@ public class Estimate extends BaseTimeEntity {
 
     private LocalDate scheduledDate;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private VatType vatType;
-
     @Column(nullable = false)
     private Money supplyAmount;
 
@@ -143,7 +138,6 @@ public class Estimate extends BaseTimeEntity {
             String customerRegistrationNumber,
             String workAddress,
             LocalDate scheduledDate,
-            VatType vatType,
             Money supplyAmount,
             Money vatAmount,
             Money totalAmount,
@@ -172,7 +166,6 @@ public class Estimate extends BaseTimeEntity {
         this.customerRegistrationNumber = customerRegistrationNumber;
         this.workAddress = workAddress;
         this.scheduledDate = scheduledDate;
-        this.vatType = vatType;
         this.supplyAmount = supplyAmount;
         this.vatAmount = vatAmount;
         this.totalAmount = totalAmount;

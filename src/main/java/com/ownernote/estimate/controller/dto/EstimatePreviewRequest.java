@@ -1,6 +1,7 @@
 package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.ownernote.estimate.domain.DepositType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
@@ -19,7 +20,6 @@ import java.util.List;
 public record EstimatePreviewRequest(
         @NotBlank @Size(max = 100) String title,
         @NotEmpty List<@NotNull @Valid EstimateItemRequest> items,
-        @NotNull VatType vatType,
         @NotNull DepositType depositType,
         @PositiveOrZero @Max(MAX_AMOUNT) Long depositAmount
 ) implements DepositTerms {

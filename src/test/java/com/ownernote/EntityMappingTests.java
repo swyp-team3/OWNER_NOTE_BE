@@ -42,15 +42,14 @@ class EntityMappingTests {
                 .bank(BankCode.KB)
                 .accountNumber("123-456")
                 .accountHolder("홍길동")
-                .vatType(VatType.EXCLUSIVE)
                 .supplyAmount(new Money(100_000))
                 .vatAmount(new Money(10_000))
                 .totalAmount(new Money(110_000))
                 .depositType(DepositType.NONE)
                 .depositAmount(Money.ZERO)
                 .items(List.of(
-                        EstimateItem.create(null, "장판", BigDecimal.ONE, "식", new Money(40_000), 2),
-                        EstimateItem.create(null, "도배", BigDecimal.ONE, "식", new Money(60_000), 1)))
+                        EstimateItem.create(null, "장판", BigDecimal.ONE, "식", new Money(40_000), VatType.EXCLUSIVE, 2),
+                        EstimateItem.create(null, "도배", BigDecimal.ONE, "식", new Money(60_000), VatType.EXCLUSIVE, 1)))
                 .build();
 
         Long estimateId = entityManager.persistAndGetId(estimate, Long.class);

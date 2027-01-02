@@ -2,6 +2,7 @@ package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import com.ownernote.estimate.domain.DepositType;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -15,7 +16,6 @@ public record EstimateCopyResponse(
         String workAddress,
         LocalDate workScheduledDate,
         List<EstimateItemRequest> items,
-        VatType vatType,
         DepositType depositType,
         Long depositAmount,
         LocalDate paymentDueDate,

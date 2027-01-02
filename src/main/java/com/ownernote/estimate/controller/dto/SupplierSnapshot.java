@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 생략 가능한 필드: registrationNumber
+ * 생략 가능한 필드: registrationNumber, businessType, businessItem
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record SupplierSnapshot(
@@ -18,7 +18,7 @@ public record SupplierSnapshot(
         @NullOrNotBlank @Size(max = 12) String registrationNumber,
         @NotBlank @Size(max = 100) String representativeName,
         @NotBlank @Size(max = 255) String address,
-        @NotBlank @Size(max = 100) String businessType,
-        @NotBlank @Size(max = 100) String businessItem
+        @NullOrNotBlank @Size(max = 100) String businessType,
+        @NullOrNotBlank @Size(max = 100) String businessItem
 ) {
 }

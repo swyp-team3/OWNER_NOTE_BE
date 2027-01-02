@@ -1,6 +1,8 @@
 package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.ownernote.estimate.domain.DepositType;
+import com.ownernote.estimate.domain.SendChannel;
 import com.ownernote.global.validation.NullOrNotBlank;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -25,7 +27,6 @@ public record CreateDealRequest(
         @NullOrNotBlank @Size(max = 255) String workAddress,
         LocalDate workScheduledDate,
         @NotEmpty List<@NotNull @Valid EstimateItemRequest> items,
-        @NotNull VatType vatType,
         @NotNull DepositType depositType,
         @PositiveOrZero @Max(MAX_AMOUNT) Long depositAmount,
         LocalDate paymentDueDate,

@@ -1,6 +1,7 @@
 package com.ownernote.estimate.domain;
 
 import com.ownernote.global.domain.Money;
+import com.ownernote.global.domain.VatType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +16,7 @@ class EstimateTest {
     @Test
     @DisplayName("견적서를 만들면 발송 상태이고 품목이 견적서에 연결된다")
     void createsSentEstimateWithItems() {
-        EstimateItem item = EstimateItem.create(null, "도배", BigDecimal.ONE, "식", new Money(100_000), 1);
+        EstimateItem item = EstimateItem.create(null, "도배", BigDecimal.ONE, "식", new Money(100_000), VatType.EXCLUSIVE, 1);
 
         Estimate estimate = Estimate.builder().items(List.of(item)).build();
 
@@ -29,7 +30,7 @@ class EstimateTest {
     void calculatesRemainingAmount() {
         Estimate estimate = Estimate.builder()
                 .totalAmount(new Money(300_000))
-                .items(List.of(EstimateItem.create(null, "도배", BigDecimal.ONE, "식", new Money(300_000), 1)))
+                .items(List.of(EstimateItem.create(null, "도배", BigDecimal.ONE, "식", new Money(300_000), VatType.EXCLUSIVE, 1)))
                 .build();
 
         assertThat(estimate.remainingAmount(Money.ZERO, new Money(100_000))).isEqualTo(new Money(200_000));

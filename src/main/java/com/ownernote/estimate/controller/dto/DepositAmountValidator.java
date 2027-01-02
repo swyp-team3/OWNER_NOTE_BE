@@ -1,5 +1,6 @@
 package com.ownernote.estimate.controller.dto;
 
+import com.ownernote.estimate.domain.DepositType;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 

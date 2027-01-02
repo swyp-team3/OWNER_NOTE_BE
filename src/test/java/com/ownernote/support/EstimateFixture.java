@@ -35,13 +35,12 @@ public final class EstimateFixture {
                 .accountNumber("123-456")
                 .accountHolder("홍길동")
                 .customerName(customerName)
-                .vatType(VatType.EXCLUSIVE)
                 .supplyAmount(new Money(totalAmount))
                 .vatAmount(Money.ZERO)
                 .totalAmount(new Money(totalAmount))
                 .depositType(DepositType.NONE)
                 .depositAmount(Money.ZERO)
-                .items(List.of(EstimateItem.create(null, "품목", BigDecimal.ONE, "식", new Money(totalAmount), 1)))
+                .items(List.of(EstimateItem.create(null, "품목", BigDecimal.ONE, "식", new Money(totalAmount), VatType.EXCLUSIVE, 1)))
                 .build();
     }
 

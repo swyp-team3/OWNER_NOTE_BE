@@ -1,5 +1,6 @@
 package com.ownernote.estimate.controller.dto;
 
+import com.ownernote.estimate.domain.SendChannel;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
@@ -22,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EstimateRequestValidationTest {
 
     private static final String REQUIRED_ESTIMATE = """
-            "title": "에어컨 청소", "vatType": "INCLUSIVE",
-            "items": [{"name": "벽걸이", "quantity": 1, "unitPrice": 80000}]""";
+            "title": "에어컨 청소",
+            "items": [{"name": "벽걸이", "quantity": 1, "unitPrice": 80000, "vatType": "INCLUSIVE"}]""";
     private static final String CREATE = "{" + REQUIRED_ESTIMATE + """
             , "depositType": "NONE", "channel": "SMS", "message": "견적서 보내드려요"}""";
 
@@ -75,11 +76,11 @@ class EstimateRequestValidationTest {
     @DisplayName("필수 항목이 빠진 요청은 빠진 항목을 모두 알려준다")
     void rejectsMissingRequiredFields() {
         assertThat(invalidFields("{}", EstimatePreviewRequest.class))
-                .containsExactly("depositType", "items", "title", "vatType");
+                .containsExactly("depositType", "items", "title");
         assertThat(invalidFields("{}", CreateDealRequest.class))
-                .containsExactly("channel", "depositType", "items", "message", "title", "vatType");
+                .containsExactly("channel", "depositType", "items", "message", "title");
         assertThat(invalidFields("{}", UpdateEstimateRequest.class))
-                .containsExactly("depositType", "estimateId", "items", "title", "vatType");
+                .containsExactly("depositType", "estimateId", "items", "title");
         assertThat(invalidFields("{}", ResendEstimateRequest.class))
                 .containsExactly("channel", "estimateId", "message");
         assertThat(invalidFields("{}", EstimateReferenceRequest.class)).containsExactly("estimateId");
@@ -95,16 +96,17 @@ class EstimateRequestValidationTest {
     @ParameterizedTest
     @DisplayName("품목의 필수값과 수량·단가 범위를 검증한다")
     @CsvSource(delimiter = '|', value = {
-            "{\"quantity\": 1, \"unitPrice\": 0}                                     | items[0].name",
-            "{\"name\": \" \", \"quantity\": 1, \"unitPrice\": 0}                    | items[0].name",
-            "{\"name\": \"청소\", \"unitPrice\": 0}                                  | items[0].quantity",
-            "{\"name\": \"청소\", \"quantity\": 0, \"unitPrice\": 0}                 | items[0].quantity",
-            "{\"name\": \"청소\", \"quantity\": 1.25, \"unitPrice\": 0}              | items[0].quantity",
-            "{\"name\": \"청소\", \"quantity\": 1000000000, \"unitPrice\": 0}        | items[0].quantity",
-            "{\"name\": \"청소\", \"quantity\": 1}                                   | items[0].unitPrice",
-            "{\"name\": \"청소\", \"quantity\": 1, \"unitPrice\": -1}                | items[0].unitPrice",
-            "{\"name\": \"청소\", \"quantity\": 1, \"unitPrice\": 9007199254740992}  | items[0].unitPrice",
-            "{\"name\": \"청소\", \"quantity\": 1, \"unitPrice\": 0, \"unit\": \" \"} | items[0].unit"
+            "{\"quantity\": 1, \"unitPrice\": 0, \"vatType\": \"INCLUSIVE\"}                                     | items[0].name",
+            "{\"name\": \" \", \"quantity\": 1, \"unitPrice\": 0, \"vatType\": \"INCLUSIVE\"}                    | items[0].name",
+            "{\"name\": \"청소\", \"unitPrice\": 0, \"vatType\": \"INCLUSIVE\"}                                  | items[0].quantity",
+            "{\"name\": \"청소\", \"quantity\": 0, \"unitPrice\": 0, \"vatType\": \"INCLUSIVE\"}                 | items[0].quantity",
+            "{\"name\": \"청소\", \"quantity\": 1.25, \"unitPrice\": 0, \"vatType\": \"INCLUSIVE\"}              | items[0].quantity",
+            "{\"name\": \"청소\", \"quantity\": 1000000000, \"unitPrice\": 0, \"vatType\": \"INCLUSIVE\"}        | items[0].quantity",
+            "{\"name\": \"청소\", \"quantity\": 1, \"vatType\": \"INCLUSIVE\"}                                   | items[0].unitPrice",
+            "{\"name\": \"청소\", \"quantity\": 1, \"unitPrice\": -1, \"vatType\": \"INCLUSIVE\"}                | items[0].unitPrice",
+            "{\"name\": \"청소\", \"quantity\": 1, \"unitPrice\": 9007199254740992, \"vatType\": \"INCLUSIVE\"}  | items[0].unitPrice",
+            "{\"name\": \"청소\", \"quantity\": 1, \"unitPrice\": 0, \"unit\": \" \", \"vatType\": \"INCLUSIVE\"} | items[0].unit",
+            "{\"name\": \"청소\", \"quantity\": 1, \"unitPrice\": 0} | items[0].vatType"
     })
     void rejectsInvalidItem(String item, String field) {
         assertThat(invalidFields(previewWith(item), EstimatePreviewRequest.class)).containsExactly(field);
@@ -114,7 +116,7 @@ class EstimateRequestValidationTest {
     @DisplayName("수량은 소수 한 자리까지, 단가는 0원도 입력할 수 있다")
     void acceptsDecimalQuantityAndZeroPrice() {
         String item = """
-                {"name": "청소", "quantity": 1.5, "unitPrice": 0}""";
+                {"name": "청소", "quantity": 1.5, "unitPrice": 0, "vatType": "INCLUSIVE"}""";
 
         assertThat(invalidFields(previewWith(item), EstimatePreviewRequest.class)).isEmpty();
     }
@@ -150,7 +152,7 @@ class EstimateRequestValidationTest {
         assertThat(invalidFields(request, CreateDealRequest.class)).containsExactly(
                 "customer.customerType", "customer.name",
                 "supplier.accountHolder", "supplier.accountNumber", "supplier.address", "supplier.bank",
-                "supplier.businessItem", "supplier.businessType", "supplier.displayName", "supplier.phone",
+                "supplier.displayName", "supplier.phone",
                 "supplier.representativeName");
     }
 
@@ -192,7 +194,7 @@ class EstimateRequestValidationTest {
 
     private String previewWith(String items) {
         return """
-                {"title": "에어컨 청소", "vatType": "INCLUSIVE", "depositType": "NONE", "items": [%s]}""".formatted(items);
+                {"title": "에어컨 청소", "depositType": "NONE", "items": [%s]}""".formatted(items);
     }
 
     private List<String> invalidFields(String json, Class<?> type) {
