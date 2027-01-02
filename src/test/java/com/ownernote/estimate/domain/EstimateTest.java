@@ -85,7 +85,7 @@ class EstimateTest {
         private Estimate estimateWithDeposit(long depositAmount) {
             return Estimate.builder()
                     .depositAmount(new Money(depositAmount))
-                    .items(List.of(EstimateItem.create(null, "도배", BigDecimal.ONE, "식", new Money(300_000), 1)))
+                    .items(List.of(EstimateItem.create(null, "도배", BigDecimal.ONE, "식", new Money(300_000), VatType.EXCLUSIVE, 1)))
                     .build();
         }
 
