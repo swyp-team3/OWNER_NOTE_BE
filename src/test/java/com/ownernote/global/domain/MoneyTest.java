@@ -61,4 +61,12 @@ class MoneyTest {
         assertThat(new Money(2).isGreaterThan(new Money(1))).isTrue();
         assertThat(new Money(1).isGreaterThan(new Money(1))).isFalse();
     }
+
+    @Test
+    @DisplayName("0원 미만일 때만 음수다")
+    void isNegativeOnlyUnderZero() {
+        assertThat(new Money(-1).isNegative()).isTrue();
+        assertThat(Money.ZERO.isNegative()).isFalse();
+        assertThat(new Money(1).isNegative()).isFalse();
+    }
 }

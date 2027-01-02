@@ -36,7 +36,7 @@ public class InvoiceQueryService {
         deal.validateInvoiceable(invoiceRepository.existsByDealId(dealId));
 
         Estimate estimate = estimateRepository.findByDealIdAndStatusNot(dealId, EstimateStatus.CANCELED)
-                .orElseThrow(() -> new IllegalStateException("거래에 유효한 견적서가 없습니다. dealId=" + dealId));
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.RESOURCE_NOT_FOUND, "거래에 유효한 견적서가 없습니다."));
         List<Payment> payments = paymentRepository.findByDealIdOrderByPaidDateAscPaymentIdAsc(dealId);
         List<Money> depositCoveredAmounts = estimate.depositCoveredAmounts(payments.stream().map(Payment::getAmount).toList());
 

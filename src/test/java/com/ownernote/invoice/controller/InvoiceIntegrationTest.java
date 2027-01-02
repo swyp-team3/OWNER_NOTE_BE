@@ -6,8 +6,11 @@ import com.ownernote.deal.domain.Deal;
 import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.deal.repository.DealRepository;
 import com.ownernote.estimate.domain.Estimate;
+import com.ownernote.estimate.domain.EstimateStatus;
 import com.ownernote.estimate.repository.EstimateRepository;
 import com.ownernote.global.domain.Money;
+import com.ownernote.global.domain.VatType;
+import com.ownernote.invoice.domain.Invoice;
 import com.ownernote.invoice.repository.InvoiceRepository;
 import com.ownernote.payment.domain.Payment;
 import com.ownernote.payment.domain.PaymentMethod;
@@ -15,22 +18,28 @@ import com.ownernote.payment.repository.PaymentRepository;
 import com.ownernote.support.DealFixture;
 import com.ownernote.support.EstimateFixture;
 import com.ownernote.support.InvoiceFixture;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.CACHE_CONTROL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -188,6 +197,16 @@ class InvoiceIntegrationTest {
         }
 
         @Test
+        @DisplayName("유효한 견적서가 없으면 404 RESOURCE_NOT_FOUND를 반환한다")
+        void returns404WhenNoValidEstimate() throws Exception {
+            Long dealId = saveDealWithoutEstimate(DealStatus.WORK_COMPLETED);
+
+            mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+        }
+
+        @Test
         @DisplayName("청구서 없이 입금 완료가 된 거래도 추가 청구를 위해 조회할 수 있다")
         void allowsPaymentCompletedWithoutInvoice() throws Exception {
             Long dealId = saveDeal(saveBusiness(1L), DealStatus.PAYMENT_COMPLETED, 160_000, 50_000);
@@ -237,7 +256,7 @@ class InvoiceIntegrationTest {
         void rejectsAlreadyIssued() throws Exception {
             Long dealId = saveDeal(saveBusiness(1L), DealStatus.WORK_COMPLETED, 160_000, 50_000);
             Deal deal = dealRepository.findById(dealId).orElseThrow();
-            deal.sendInvoice(COMPLETED_AT);
+            deal.sendInvoice(COMPLETED_AT, new Money(1));
             invoiceRepository.save(InvoiceFixture.invoice(dealId));
 
             mockMvc.perform(get(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
@@ -348,6 +367,438 @@ class InvoiceIntegrationTest {
         }
     }
 
+    @Nested
+    @DisplayName("청구서 발송 (POST /api/v1/deals/{dealId}/invoice)")
+    class SendInvoice {
+
+        private static final String PATH = "/api/v1/deals/{dealId}/invoice";
+        private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Seoul"));
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(post(PATH, 1L).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+
+        @Test
+        @DisplayName("청구서를 발송하면 청구서와 조정 항목을 저장하고, 견적 합계에 조정 금액을 더하고 기존 입금을 뺀 금액을 청구해 입금 대기로 바꾼다")
+        void sendsInvoiceWithAddition() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 727_273, 72_727, TODAY.plusDays(3));
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.BANK_TRANSFER);
+            Estimate estimate = validEstimate(dealId);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": [{"adjustmentType": "ADDITION", "title": "전원 배선 교체",
+                             "reason": "현장 확인 후 추가", "quantity": 1, "unitPrice": 50000, "vatType": "INCLUSIVE"}],
+                             "customerNote": "배선 교체 비용이 추가되었습니다."}"""))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.status").value("PAYMENT_PENDING"))
+                    .andExpect(jsonPath("$.invoice.invoiceNumber").value(
+                            "I-" + TODAY.format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + dealId))
+                    .andExpect(jsonPath("$.invoice.supplyAmount").value(772_728))
+                    .andExpect(jsonPath("$.invoice.vatAmount").value(77_272))
+                    .andExpect(jsonPath("$.invoice.totalAmount").value(850_000))
+                    .andExpect(jsonPath("$.invoice.receivedAmountAtIssue").value(300_000))
+                    .andExpect(jsonPath("$.invoice.invoiceAmount").value(550_000))
+                    .andExpect(jsonPath("$.invoice.receivedAmount").value(300_000))
+                    .andExpect(jsonPath("$.invoice.remainingAmount").value(550_000))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].adjustmentType").value("ADDITION"))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].title").value("전원 배선 교체"))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].reason").value("현장 확인 후 추가"))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].amount").value(50_000))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].supplyAmount").value(45_455))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].vatAmount").value(4_545))
+                    .andExpect(jsonPath("$.invoice.customerNote").value("배선 교체 비용이 추가되었습니다."))
+                    .andExpect(jsonPath("$.invoice.issuedDate").value(TODAY.toString()))
+                    .andExpect(jsonPath("$.invoice.estimateNumber").value(estimate.getEstimateNumber()))
+                    .andExpect(jsonPath("$.invoice.payments[0].paidDate").value("2026-12-10"))
+                    .andExpect(jsonPath("$.invoice.payments[0].amount").value(300_000))
+                    .andExpect(jsonPath("$.invoice.payments[0].paymentMethod").doesNotExist());
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
+            assertThat(deal.isInvoiceSkipped()).isFalse();
+            assertThat(invoiceRepository.existsByDealId(dealId)).isTrue();
+        }
+
+        @Test
+        @DisplayName("저장한 청구서는 금액 스냅샷과 조정 항목, 발송 요청 일시를 가진다")
+        void savesInvoiceSnapshot() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 727_273, 72_727, TODAY.plusDays(3));
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.BANK_TRANSFER);
+
+            String response = mockMvc.perform(send(dealId, additionBody(VatType.INCLUSIVE, 50_000, "")))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            String invoiceId = JsonPath.read(response, "$.invoice.invoiceId");
+            Invoice invoice = invoiceRepository.findById(Long.parseLong(invoiceId)).orElseThrow();
+
+            assertThat(invoice.getDealId()).isEqualTo(dealId);
+            assertThat(invoice.getSupplyAmount()).isEqualTo(new Money(772_728));
+            assertThat(invoice.getVatAmount()).isEqualTo(new Money(77_272));
+            assertThat(invoice.getTotalAmount()).isEqualTo(new Money(850_000));
+            assertThat(invoice.getPaidAmountAtIssue()).isEqualTo(new Money(300_000));
+            assertThat(invoice.getBillingAmount()).isEqualTo(new Money(550_000));
+            assertThat(invoice.getSendRequestedAt()).isNotNull();
+            assertThat(invoice.getAdjustments()).hasSize(1);
+            assertThat(invoice.getAdjustments().getFirst().getInvoice()).isSameAs(invoice);
+        }
+
+        @Test
+        @DisplayName("부가세 해당 없음 조정 항목은 조정 금액 전체가 공급가액이고 세액은 0원이다")
+        void keepsVatZeroWhenEstimateIsNotApplicable() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.CASH);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 50_000, "")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.supplyAmount").value(850_000))
+                    .andExpect(jsonPath("$.invoice.vatAmount").value(0))
+                    .andExpect(jsonPath("$.invoice.totalAmount").value(850_000))
+                    .andExpect(jsonPath("$.invoice.invoiceAmount").value(550_000))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].supplyAmount").value(50_000))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].vatAmount").value(0));
+        }
+
+        @Test
+        @DisplayName("부가세 별도 조정 항목은 세액을 더한 금액을 합계에 반영하고 그만큼 더 청구한다")
+        void addsVatOnTopOfExclusiveAddition() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.CASH);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.EXCLUSIVE, 50_000, "")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.supplyAmount").value(850_000))
+                    .andExpect(jsonPath("$.invoice.vatAmount").value(5_000))
+                    .andExpect(jsonPath("$.invoice.totalAmount").value(855_000))
+                    .andExpect(jsonPath("$.invoice.invoiceAmount").value(555_000))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].vatType").value("EXCLUSIVE"))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].supplyAmount").value(50_000))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].vatAmount").value(5_000))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].amount").value(55_000));
+        }
+
+        @Test
+        @DisplayName("조정 항목마다 다른 부가세 유형을 보내면 항목별로 계산해 더하고 뺀다")
+        void calculatesEachAdjustmentByItsVatType() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 727_273, 72_727, null);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": [
+                              {"adjustmentType": "ADDITION", "title": "배선 교체", "quantity": 1, "unitPrice": 50000, "vatType": "INCLUSIVE"},
+                              {"adjustmentType": "ADDITION", "title": "필터", "quantity": 1, "unitPrice": 10000, "vatType": "EXCLUSIVE"},
+                              {"adjustmentType": "DEDUCTION", "title": "할인", "quantity": 1, "unitPrice": 5000, "vatType": "NOT_APPLICABLE"}]}"""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.supplyAmount").value(777_728))
+                    .andExpect(jsonPath("$.invoice.vatAmount").value(78_272))
+                    .andExpect(jsonPath("$.invoice.totalAmount").value(856_000))
+                    .andExpect(jsonPath("$.invoice.invoiceAmount").value(856_000))
+                    .andExpect(jsonPath("$.invoice.adjustments.length()").value(3));
+        }
+
+        @Test
+        @DisplayName("차감 항목은 합계와 청구금액에서 뺀다")
+        void subtractsDeduction() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.CASH);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": [{"adjustmentType": "DEDUCTION", "title": "할인",
+                             "quantity": 1, "unitPrice": 100000, "vatType": "NOT_APPLICABLE"}]}"""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.totalAmount").value(700_000))
+                    .andExpect(jsonPath("$.invoice.invoiceAmount").value(400_000))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].adjustmentType").value("DEDUCTION"))
+                    .andExpect(jsonPath("$.invoice.adjustments[0].amount").value(100_000));
+        }
+
+        @Test
+        @DisplayName("조정 항목 없이 보내면 견적 합계에서 받은 돈을 뺀 금액을 청구한다")
+        void sendsInvoiceWithoutAdjustments() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.CASH);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": []}"""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PAYMENT_PENDING"))
+                    .andExpect(jsonPath("$.invoice.invoiceAmount").value(500_000))
+                    .andExpect(jsonPath("$.invoice.adjustments").isEmpty());
+        }
+
+        @Test
+        @DisplayName("전액을 받아 입금 완료된 거래도 추가 금액을 청구하면 입금 대기로 돌아간다")
+        void sendsAdditionalInvoiceAfterPaymentCompleted() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.PAYMENT_COMPLETED, 160_000, 0, null);
+            savePayment(dealId, 160_000, LocalDate.of(2026, 12, 27), PaymentMethod.CARD);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, "")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PAYMENT_PENDING"))
+                    .andExpect(jsonPath("$.invoice.invoiceAmount").value(10_000))
+                    .andExpect(jsonPath("$.invoice.receivedAmountAtIssue").value(160_000))
+                    .andExpect(jsonPath("$.invoice.remainingAmount").value(10_000));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(DealStatus.PAYMENT_PENDING);
+        }
+
+        @Test
+        @DisplayName("차감으로 청구금액이 0원이면 청구서와 조정 항목을 저장하고 입금 완료로 바꾼다")
+        void completesPaymentWhenBillingAmountIsZero() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.CASH);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": [{"adjustmentType": "DEDUCTION", "title": "할인",
+                             "quantity": 1, "unitPrice": 500000, "vatType": "NOT_APPLICABLE"}]}"""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PAYMENT_COMPLETED"))
+                    .andExpect(jsonPath("$.invoice.totalAmount").value(300_000))
+                    .andExpect(jsonPath("$.invoice.invoiceAmount").value(0))
+                    .andExpect(jsonPath("$.invoice.remainingAmount").value(0));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(DealStatus.PAYMENT_COMPLETED);
+            assertThat(invoiceRepository.existsByDealId(dealId)).isTrue();
+        }
+
+        @Test
+        @DisplayName("청구금액이 0원이어서 입금 완료가 된 거래도 이미 청구서를 보냈다면 다시 보낼 수 없다(409 INVOICE_ALREADY_ISSUED)")
+        void rejectsInvoiceAfterZeroBilling() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.CASH);
+            String deduction = """
+                    {"adjustments": [{"adjustmentType": "DEDUCTION", "title": "할인",
+                     "quantity": 1, "unitPrice": 500000, "vatType": "NOT_APPLICABLE"}]}""";
+
+            mockMvc.perform(send(dealId, deduction)).andExpect(status().isOk());
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, "")))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVOICE_ALREADY_ISSUED"));
+        }
+
+        @Test
+        @DisplayName("입금 예정일을 보내면 거래의 입금 예정일을 바꾸고 응답에도 그 날짜를 담는다")
+        void changesDealPaymentDueDate() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, TODAY.plusDays(3));
+            LocalDate newDueDate = TODAY.plusDays(10);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, ", \"paymentDueDate\": \"" + newDueDate + "\"")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.paymentDueDate").value(newDueDate.toString()));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getPaymentDueDate()).isEqualTo(newDueDate);
+        }
+
+        @Test
+        @DisplayName("오늘 날짜도 입금 예정일로 보낼 수 있다")
+        void acceptsTodayAsPaymentDueDate() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, ", \"paymentDueDate\": \"" + TODAY + "\"")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.paymentDueDate").value(TODAY.toString()));
+        }
+
+        @Test
+        @DisplayName("입금 예정일을 생략하면 거래의 입금 예정일을 그대로 두고 응답에도 그 날짜를 담는다")
+        void keepsDealPaymentDueDateWhenOmitted() throws Exception {
+            LocalDate dealDueDate = TODAY.plusDays(3);
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, dealDueDate);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, "")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.paymentDueDate").value(dealDueDate.toString()));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getPaymentDueDate()).isEqualTo(dealDueDate);
+        }
+
+        @Test
+        @DisplayName("거래에 입금 예정일이 없고 보내지도 않으면 응답에서 입금 예정일을 생략한다")
+        void omitsPaymentDueDateWhenDealHasNone() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, "")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.paymentDueDate").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("요청 본문이 비어 있으면 400 VALIDATION_FAILED를 반환하고 빠진 항목을 모두 알려준다")
+        void rejectsMissingFields() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+
+            mockMvc.perform(send(dealId, "{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.details[*].field").value(hasItems("adjustments")));
+        }
+
+        @Test
+        @DisplayName("조정 항목의 수량이 잘못되면 400 VALIDATION_FAILED를 반환하고 항목 위치를 알려주며 거래를 바꾸지 않는다")
+        void rejectsInvalidAdjustment() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": [{"adjustmentType": "ADDITION", "title": "필터",
+                             "quantity": 0, "unitPrice": 10000, "vatType": "NOT_APPLICABLE"}]}"""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("adjustments[0].quantity"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+            assertThat(invoiceRepository.existsByDealId(dealId)).isFalse();
+        }
+
+        @Test
+        @DisplayName("조정 항목에 부가세 유형이 없으면 400 VALIDATION_FAILED를 반환하고 항목 위치를 알려주며 거래를 바꾸지 않는다")
+        void rejectsMissingVatType() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": [{"adjustmentType": "ADDITION", "title": "필터",
+                             "quantity": 1, "unitPrice": 10000}]}"""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("adjustments[0].vatType"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+            assertThat(invoiceRepository.existsByDealId(dealId)).isFalse();
+        }
+
+        @Test
+        @DisplayName("알 수 없는 부가세 유형을 보내면 400을 반환하고 청구서를 저장하지 않는다")
+        void rejectsUnknownVatType() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": [{"adjustmentType": "ADDITION", "title": "필터",
+                             "quantity": 1, "unitPrice": 10000, "vatType": "WRONG"}]}"""))
+                    .andExpect(status().isBadRequest());
+
+            assertThat(invoiceRepository.existsByDealId(dealId)).isFalse();
+        }
+
+        @Test
+        @DisplayName("유효한 견적서가 없으면 404 RESOURCE_NOT_FOUND를 반환하고 청구서를 저장하지 않는다")
+        void returns404WhenNoValidEstimate() throws Exception {
+            Long dealId = saveDealWithoutEstimate(DealStatus.WORK_COMPLETED);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, "")))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+
+            assertThat(invoiceRepository.existsByDealId(dealId)).isFalse();
+        }
+
+        @Test
+        @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환하고 dealId 오류를 알려준다")
+        void rejectsNonNumericDealId() throws Exception {
+            mockMvc.perform(send("abc", """
+                            {"adjustments": []}"""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
+        }
+
+        @Test
+        @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환하고 다른 회원의 거래는 바꾸지 않는다")
+        void returnsNotFoundForMissingOrOthersDeal() throws Exception {
+            Long othersDealId = saveDealWithEstimate(2L, DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            String body = additionBody(VatType.NOT_APPLICABLE, 10_000, "");
+
+            mockMvc.perform(send(999_999L, body))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+            mockMvc.perform(send(othersDealId, body))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+
+            assertThat(dealRepository.findById(othersDealId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+            assertThat(invoiceRepository.existsByDealId(othersDealId)).isFalse();
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = DealStatus.class, names = {"WORK_COMPLETED", "PAYMENT_COMPLETED"}, mode = EnumSource.Mode.EXCLUDE)
+        @DisplayName("작업 완료나 입금 완료가 아닌 거래는 409 INVALID_DEAL_STATUS를 반환하고 청구서를 저장하지 않는다")
+        void rejectsDealNotInvoiceable(DealStatus status) throws Exception {
+            Long dealId = saveDealWithEstimate(status, 800_000, 0, null);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, "")))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(status);
+            assertThat(invoiceRepository.existsByDealId(dealId)).isFalse();
+        }
+
+        @Test
+        @DisplayName("이미 청구서를 보낸 거래는 409 INVOICE_ALREADY_ISSUED를 반환한다")
+        void rejectsAlreadyIssued() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            String body = additionBody(VatType.NOT_APPLICABLE, 10_000, "");
+
+            mockMvc.perform(send(dealId, body)).andExpect(status().isOk());
+            mockMvc.perform(send(dealId, body))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVOICE_ALREADY_ISSUED"));
+        }
+
+        @Test
+        @DisplayName("차감이 받을 돈보다 커서 청구금액이 음수가 되면 422 INVALID_ADJUSTMENT를 반환하고 청구서를 저장하지 않는다")
+        void rejectsNegativeBillingAmount() throws Exception {
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, null);
+            savePayment(dealId, 300_000, LocalDate.of(2026, 12, 10), PaymentMethod.CASH);
+
+            mockMvc.perform(send(dealId, """
+                            {"adjustments": [{"adjustmentType": "DEDUCTION", "title": "할인",
+                             "quantity": 1, "unitPrice": 600000, "vatType": "NOT_APPLICABLE"}]}"""))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_ADJUSTMENT"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+            assertThat(invoiceRepository.existsByDealId(dealId)).isFalse();
+        }
+
+        @Test
+        @DisplayName("지난 날짜를 입금 예정일로 보내면 422 PAST_DUE_DATE를 반환하고 거래와 청구서를 바꾸지 않는다")
+        void rejectsPastPaymentDueDate() throws Exception {
+            LocalDate dealDueDate = TODAY.plusDays(3);
+            Long dealId = saveDealWithEstimate(DealStatus.WORK_COMPLETED, 800_000, 0, dealDueDate);
+
+            mockMvc.perform(send(dealId, additionBody(VatType.NOT_APPLICABLE, 10_000, ", \"paymentDueDate\": \"" + TODAY.minusDays(1) + "\"")))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.error.code").value("PAST_DUE_DATE"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("paymentDueDate"))
+                    .andExpect(jsonPath("$.error.details[0].code").value("INVALID_VALUE"));
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_COMPLETED);
+            assertThat(deal.getPaymentDueDate()).isEqualTo(dealDueDate);
+            assertThat(invoiceRepository.existsByDealId(dealId)).isFalse();
+        }
+
+        private MockHttpServletRequestBuilder send(Object dealId, String body) {
+            return postJson(PATH, dealId, body);
+        }
+    }
+
+    private MockHttpServletRequestBuilder postJson(String path, Object dealId, String body) {
+        return post(path, dealId)
+                .header(AUTHORIZATION, "Bearer mock-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
+    }
+
+    private String additionBody(VatType vatType, long unitPrice, String extraFields) {
+        return """
+                {"adjustments": [{"adjustmentType": "ADDITION", "title": "필터 교체",
+                 "quantity": 1, "unitPrice": %d, "vatType": "%s"}]%s}""".formatted(unitPrice, vatType, extraFields);
+    }
+
     private Long saveBusiness(Long memberId) {
         return businessRepository.save(Business.create(memberId)).getBusinessId();
     }
@@ -360,5 +811,35 @@ class InvoiceIntegrationTest {
 
     private void savePayment(Long dealId, long amount, LocalDate paidDate, PaymentMethod method) {
         paymentRepository.save(Payment.create(dealId, new Money(amount), paidDate, method));
+    }
+
+    private Long saveDealWithoutEstimate(DealStatus status) {
+        Deal deal = dealRepository.save(DealFixture.deal(saveBusiness(1L), "에어컨 청소", status, null, null, COMPLETED_AT));
+        return deal.getDealId();
+    }
+
+    private Long saveDealWithEstimate(DealStatus status, long supplyAmount, long vatAmount, LocalDate paymentDueDate) {
+        return saveDealWithEstimate(1L, status, supplyAmount, vatAmount, paymentDueDate);
+    }
+
+    private Long saveDealWithEstimate(
+            Long memberId,
+            DealStatus status,
+            long supplyAmount,
+            long vatAmount,
+            LocalDate paymentDueDate
+    ) {
+        Long businessId = businessRepository.findAll().stream()
+                .filter(business -> memberId.equals(business.getMemberId()))
+                .findFirst()
+                .map(Business::getBusinessId)
+                .orElseGet(() -> saveBusiness(memberId));
+        Deal deal = dealRepository.save(DealFixture.deal(businessId, "에어컨 청소", status, null, paymentDueDate, COMPLETED_AT));
+        estimateRepository.save(EstimateFixture.estimateWithVat(deal.getDealId(), supplyAmount, vatAmount));
+        return deal.getDealId();
+    }
+
+    private Estimate validEstimate(Long dealId) {
+        return estimateRepository.findByDealIdAndStatusNot(dealId, EstimateStatus.CANCELED).orElseThrow();
     }
 }

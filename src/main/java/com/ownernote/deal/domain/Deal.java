@@ -1,5 +1,7 @@
 package com.ownernote.deal.domain;
 
+import com.ownernote.common.controller.dto.FieldError;
+import com.ownernote.common.controller.dto.FieldErrorCode;
 import com.ownernote.common.exception.BusinessException;
 import com.ownernote.deal.exception.DealErrorCode;
 import com.ownernote.global.domain.BaseTimeEntity;
@@ -17,6 +19,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Entity
@@ -141,11 +144,38 @@ public class Deal extends BaseTimeEntity {
         }
     }
 
-    public void sendInvoice(LocalDateTime changedAt) {
+    /**
+     * 청구서를 보낸다. 청구금액이 있으면 청구/입금대기로, 0원이면 받을 돈이 없으므로 입금 완료로 바꾼다.
+     * 이미 입금 완료인 거래에 0원 청구서를 보내면 상태를 그대로 둔다.
+     */
+    public void sendInvoice(LocalDateTime changedAt, Money billingAmount) {
         if (invoiceSkipped) {
             throw new BusinessException(DealErrorCode.INVALID_DEAL_STATUS, "청구서를 건너뛴 거래는 청구서를 보낼 수 없습니다.");
         }
-        transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
+        if (status != DealStatus.WORK_COMPLETED && status != DealStatus.PAYMENT_COMPLETED) {
+            throw new BusinessException(
+                    DealErrorCode.INVALID_DEAL_STATUS,
+                    "청구서는 작업 완료 또는 입금 완료 거래에서만 보낼 수 있습니다. 현재 상태: %s".formatted(status));
+        }
+        if (billingAmount.isPositive()) {
+            transitionTo(DealStatus.PAYMENT_PENDING, changedAt);
+            return;
+        }
+        if (status == DealStatus.WORK_COMPLETED) {
+            transitionTo(DealStatus.PAYMENT_COMPLETED, changedAt);
+        }
+    }
+
+    /**
+     * 입금 예정일을 바꾼다. 지난 날짜는 받을 수 없고, null이면 입금 예정일을 해제한다.
+     */
+    public void changePaymentDueDate(LocalDate paymentDueDate, LocalDate today) {
+        if (paymentDueDate != null && paymentDueDate.isBefore(today)) {
+            throw new BusinessException(
+                    DealErrorCode.PAST_DUE_DATE,
+                    List.of(new FieldError("paymentDueDate", FieldErrorCode.INVALID_VALUE)));
+        }
+        this.paymentDueDate = paymentDueDate;
     }
 
     public void skipInvoice(LocalDateTime changedAt) {

@@ -71,6 +71,7 @@ class EntityMappingTests {
                 .invoiceNumber("B-20261227-001")
                 .adjustments(List.of(InvoiceAdjustment.builder()
                         .adjustmentType(AdjustmentType.ADDITION)
+                        .vatType(VatType.NOT_APPLICABLE)
                         .amount(new Money(50_000))
                         .build()))
                 .build();

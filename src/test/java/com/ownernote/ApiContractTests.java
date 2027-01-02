@@ -18,6 +18,7 @@ import com.ownernote.estimate.controller.dto.SharedDocumentResponse;
 import com.ownernote.invoice.controller.dto.InvoiceContextPayment;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
 import com.ownernote.invoice.controller.dto.InvoicePreviewResponse;
+import com.ownernote.invoice.controller.dto.InvoiceResponse;
 import com.ownernote.invoice.controller.dto.SendInvoiceResponse;
 import com.ownernote.invoice.controller.dto.SkipInvoiceResponse;
 import com.ownernote.deal.controller.dto.WorkProgressResponse;
@@ -26,6 +27,8 @@ import com.ownernote.payment.controller.dto.PaymentChangeResponse;
 import com.ownernote.payment.controller.dto.SettlementListResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -378,6 +381,36 @@ class ApiContractTests {
         assertThat(response.status()).isEqualTo(DealStatus.PAYMENT_PENDING);
         assertThat(response.invoiceSkipped()).isTrue();
         assertThat(serialize(response)).isEqualTo(json);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"example", "zero", "additionalCharge", "withVat"})
+    @DisplayName("청구서 발송 응답 예시는 항상 청구서를 담고 금액 규칙을 지킨다")
+    void sendInvoiceExamplesFollowAmountRules(String exampleName) throws IOException {
+        JsonNode json = example(DEAL_DETAIL_PATH + "/invoice", "post", "responses/200", exampleName);
+        SendInvoiceResponse response = mapper.treeToValue(json, SendInvoiceResponse.class);
+        InvoiceResponse invoice = response.invoice();
+
+        assertThat(invoice).isNotNull();
+        assertThat(invoice.totalAmount()).isEqualTo(invoice.supplyAmount() + invoice.vatAmount());
+        assertThat(invoice.invoiceAmount()).isEqualTo(invoice.totalAmount() - invoice.receivedAmountAtIssue());
+        assertThat(invoice.invoiceNumber()).isEqualTo("I-20261228-" + response.dealId());
+        assertThat(invoice.adjustments()).allSatisfy(adjustment ->
+                assertThat(adjustment.amount()).isEqualTo(adjustment.supplyAmount() + adjustment.vatAmount()));
+        assertThat(response.status()).isEqualTo(invoice.invoiceAmount() == 0 ? DealStatus.PAYMENT_COMPLETED : DealStatus.PAYMENT_PENDING);
+        assertThat(specification().at("/components/schemas/SendInvoiceResponse/required").toString()).contains("invoice");
+    }
+
+    @Test
+    @DisplayName("청구서 발송 응답 예시에서 청구서의 공급가액과 세액은 견적서 값에 조정 항목을 더하고 뺀 값이다")
+    void sendInvoiceWithVatExampleMatchesFigmaAmounts() throws IOException {
+        JsonNode json = example(DEAL_DETAIL_PATH + "/invoice", "post", "responses/200", "withVat");
+        InvoiceResponse invoice = mapper.treeToValue(json, SendInvoiceResponse.class).invoice();
+
+        assertThat(invoice.totalAmount()).isEqualTo(850_000L);
+        assertThat(invoice.invoiceAmount()).isEqualTo(550_000L);
+        assertThat(invoice.adjustments().getFirst().supplyAmount()).isEqualTo(45_455L);
+        assertThat(invoice.adjustments().getFirst().vatAmount()).isEqualTo(4_545L);
     }
 
     private CompleteWorkResponse completeWorkExample(String name) throws IOException {

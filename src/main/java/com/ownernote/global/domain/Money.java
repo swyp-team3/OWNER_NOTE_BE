@@ -47,6 +47,10 @@ public record Money(long amount) {
         return amount > 0;
     }
 
+    public boolean isNegative() {
+        return amount < 0;
+    }
+
     public boolean isGreaterThan(Money other) {
         return amount > other.amount;
     }

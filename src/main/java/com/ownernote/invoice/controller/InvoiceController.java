@@ -2,13 +2,17 @@ package com.ownernote.invoice.controller;
 
 import com.ownernote.auth.mock.LoginMember;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
+import com.ownernote.invoice.controller.dto.SendInvoiceRequest;
+import com.ownernote.invoice.controller.dto.SendInvoiceResponse;
 import com.ownernote.invoice.controller.dto.SkipInvoiceResponse;
 import com.ownernote.invoice.service.InvoiceCommandService;
 import com.ownernote.invoice.service.InvoiceQueryService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,6 +27,15 @@ public class InvoiceController {
     @GetMapping("/{dealId}/invoice-context")
     public InvoiceContextResponse getInvoiceContext(@LoginMember Long memberId, @PathVariable Long dealId) {
         return invoiceQueryService.getInvoiceContext(memberId, dealId);
+    }
+
+    @PostMapping("/{dealId}/invoice")
+    public SendInvoiceResponse sendInvoice(
+            @LoginMember Long memberId,
+            @PathVariable Long dealId,
+            @Valid @RequestBody SendInvoiceRequest request
+    ) {
+        return invoiceCommandService.sendInvoice(memberId, dealId, request);
     }
 
     @PostMapping("/{dealId}/invoice/skip")

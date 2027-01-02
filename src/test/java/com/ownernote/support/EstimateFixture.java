@@ -45,6 +45,16 @@ public final class EstimateFixture {
     }
 
     /**
+     * 공급가액과 세액을 정한 견적서를 만든다. 합계는 공급가액과 세액의 합이다.
+     */
+    public static Estimate estimateWithVat(Long dealId, long supplyAmount, long vatAmount) {
+        Estimate estimate = estimate(dealId, "고객", supplyAmount + vatAmount);
+        ReflectionTestUtils.setField(estimate, "supplyAmount", new Money(supplyAmount));
+        ReflectionTestUtils.setField(estimate, "vatAmount", new Money(vatAmount));
+        return estimate;
+    }
+
+    /**
      * 수락된 견적서를 만든다. 수락 일시와 계약금 금액을 정한다.
      */
     public static Estimate acceptedEstimate(
