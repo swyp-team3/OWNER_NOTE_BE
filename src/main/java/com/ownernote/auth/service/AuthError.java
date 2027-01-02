@@ -1,12 +1,15 @@
 package com.ownernote.auth.service;
 
+import com.ownernote.common.exception.ErrorCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.Accessors;
 import org.springframework.http.HttpStatus;
 
 @Getter
+@Accessors(fluent = true)
 @RequiredArgsConstructor
-public enum AuthError {
+public enum AuthError implements ErrorCode {
     INVALID_JSON(HttpStatus.BAD_REQUEST, "JSON 요청 본문을 확인해 주세요.", false),
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요.", false),
     INVALID_PROVIDER_CREDENTIAL(HttpStatus.UNAUTHORIZED, "소셜 로그인을 다시 진행해 주세요.", false),
@@ -25,4 +28,9 @@ public enum AuthError {
     private final HttpStatus status;
     private final String message;
     private final boolean retryable;
+
+    @Override
+    public String code() {
+        return name();
+    }
 }

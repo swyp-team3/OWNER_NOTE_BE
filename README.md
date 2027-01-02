@@ -24,7 +24,7 @@ JDK 21을 설정하고 저장소 루트에서 실행합니다.
 서버는 `OWNERNOTE_AUTH_KAKAO_APP_ID`에 설정한 카카오 앱의 숫자 ID와 토큰의 발급 앱을 비교합니다.
 앱 ID가 없으면 로그인 요청에 `503 AUTH_TEMPORARILY_UNAVAILABLE`을 반환합니다.
 
-기본 `local` 프로필은 DB 연결을 끄므로, 로컬에서 로그인까지 실행할 때는 별도 MySQL 개발 DB를 준비하고
+기본 `local` 프로필은 H2와 임시 인증을 사용합니다. 로컬에서 소셜 로그인까지 실행할 때는 별도 MySQL 개발 DB를 준비하고
 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`와 앱 ID를 설정합니다.
 개발 DB에는 `member`, `auth_session`, `used_refresh_token` 테이블이 필요합니다. 빈 로컬 테스트 DB에서는 다음 명령으로 테이블을 생성할 수 있습니다.
 
@@ -33,6 +33,9 @@ JDK 21을 설정하고 저장소 루트에서 실행합니다.
 ```
 
 카카오 응답을 모의로 처리하는 통합 테스트는 `./gradlew test --tests '*KakaoLoginTests'`로 실행합니다.
+
+거래 목록 다섯 경로는 로그인 응답의 OwnerNote 액세스 토큰을 `Authorization: Bearer <accessToken>`으로 받습니다.
+기본 `local` 프로필에서 임시 인증을 켠 경우에만 `Bearer mock-<memberId>`를 사용할 수 있습니다.
 
 ## Apple 로그인
 

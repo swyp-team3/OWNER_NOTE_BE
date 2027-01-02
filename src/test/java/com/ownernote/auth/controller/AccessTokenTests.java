@@ -5,9 +5,11 @@ import com.ownernote.auth.repository.AuthSessionRepository;
 import com.ownernote.auth.service.SessionTokenService;
 import com.ownernote.business.domain.Business;
 import com.ownernote.deal.domain.Deal;
+import com.ownernote.deal.domain.DealStatus;
 import com.ownernote.global.logging.RequestIdFilter;
 import com.ownernote.member.domain.Member;
 import com.ownernote.member.domain.OAuthProvider;
+import com.ownernote.support.DealFixture;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -89,7 +91,7 @@ class AccessTokenTests {
         otherMemberId = other.getMemberId();
         Business business = Business.create(owner.getMemberId());
         entities.persist(business);
-        deal = Deal.create(business.getBusinessId(), null, "내 거래", null, null, "share-token");
+        deal = DealFixture.deal(business.getBusinessId(), "내 거래", DealStatus.ESTIMATE_SENT, null, null);
         entities.persist(deal);
         ownerToken = tokens.issue(owner.getMemberId()).accessToken();
         otherToken = tokens.issue(other.getMemberId()).accessToken();
@@ -218,11 +220,6 @@ class AccessTokenTests {
 
         DealTestController(JdbcTemplate jdbc) {
             this.jdbc = jdbc;
-        }
-
-        @GetMapping("/api/v1/deals/summary")
-        void summary(@RequestAttribute("memberId") Long memberId) {
-            assertThat(MDC.get("memberId")).isEqualTo(memberId.toString());
         }
 
         @GetMapping("/api/v1/shared/{shareToken}")

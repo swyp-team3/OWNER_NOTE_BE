@@ -1,15 +1,14 @@
 package com.ownernote.auth.service;
 
 import com.ownernote.common.controller.dto.FieldError;
+import com.ownernote.common.exception.BusinessException;
 import lombok.Getter;
 
 import java.util.List;
 
 @Getter
-public class AuthException extends RuntimeException {
+public class AuthException extends BusinessException {
 
-    private final AuthError error;
-    private final List<FieldError> details;
     private final String retryAfter;
 
     public AuthException(AuthError error) {
@@ -25,9 +24,7 @@ public class AuthException extends RuntimeException {
     }
 
     private AuthException(AuthError error, List<FieldError> details, String retryAfter) {
-        super(error.name());
-        this.error = error;
-        this.details = List.copyOf(details);
+        super(error, List.copyOf(details));
         this.retryAfter = retryAfter;
     }
 }

@@ -3,6 +3,7 @@ package com.ownernote.auth.controller;
 import com.ownernote.auth.service.AuthError;
 import com.ownernote.auth.service.AuthException;
 import com.ownernote.auth.service.SessionTokenService;
+import com.ownernote.common.controller.GlobalExceptionHandler;
 import com.ownernote.common.controller.dto.ErrorResponse;
 import com.ownernote.deal.service.DealAccessService;
 import jakarta.servlet.FilterChain;
@@ -44,7 +45,8 @@ public class AccessTokenFilter extends OncePerRequestFilter {
     private static final PathPatternParser PATHS = PathPatternParser.defaultInstance;
     private static final PathPattern API = PATHS.parse("/api/v1/**");
     private static final PathPattern DEAL = PATHS.parse("/api/v1/deals/{dealId}/**");
-    private static final PathPattern SUMMARY = PATHS.parse("/api/v1/deals/summary");
+    private static final PathPattern DEAL_LISTS = PATHS.parse(
+            "/api/v1/deals/{list:summary|estimate-confirmed|work-in-progress|work-completed-unpaid}");
     private static final PathPattern SHARED_DOCUMENT = PATHS.parse("/api/v1/shared/{shareToken}");
     private static final List<PathPattern> PUBLIC_POST = List.of(
             PATHS.parse("/api/v1/auth/social/kakao"),
@@ -58,7 +60,7 @@ public class AccessTokenFilter extends OncePerRequestFilter {
 
     private final SessionTokenService tokens;
     private final DealAccessService deals;
-    private final AuthExceptionHandler errors;
+    private final GlobalExceptionHandler errors;
     private final JsonMapper mapper;
 
     @Override
@@ -72,13 +74,13 @@ public class AccessTokenFilter extends OncePerRequestFilter {
                 MDC.put(MEMBER_ID, memberId.toString());
                 checkDealAccess(path, memberId);
             } catch (AuthException exception) {
-                writeError(response, errors.handle(exception));
+                writeError(response, errors.handleBusiness(exception));
                 return;
             } catch (TransientDataAccessException | CannotCreateTransactionException exception) {
-                writeError(response, errors.handleUnavailable());
+                writeError(response, errors.handleUnavailable(exception));
                 return;
             } catch (RuntimeException exception) {
-                writeError(response, errors.handleUnexpected(exception));
+                writeError(response, errors.handleInternalError(exception));
                 return;
             }
         }
@@ -106,7 +108,7 @@ public class AccessTokenFilter extends OncePerRequestFilter {
 
     private void checkDealAccess(PathContainer path, Long memberId) {
         PathPattern.PathMatchInfo match = DEAL.matchAndExtract(path);
-        if (match == null || SUMMARY.matches(path)) {
+        if (match == null || DEAL_LISTS.matches(path)) {
             return;
         }
         try {
