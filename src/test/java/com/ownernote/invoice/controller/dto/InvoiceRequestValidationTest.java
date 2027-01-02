@@ -65,7 +65,7 @@ class InvoiceRequestValidationTest {
     void rejectsMissingRequiredFields() {
         assertThat(invalidFields(new SendInvoiceRequest(null, null, null)))
                 .containsExactly("adjustments");
-        assertThat(invalidFields(sendWith(new InvoiceAdjustmentRequest(null, null, null, null, null, null))))
+        assertThat(invalidFields(sendWith(new InvoiceAdjustmentRequest(null, null, null, null, null, null, null))))
                 .containsExactly(
                         "adjustments[0].adjustmentType", "adjustments[0].quantity",
                         "adjustments[0].title", "adjustments[0].unitPrice", "adjustments[0].vatType");
@@ -103,6 +103,16 @@ class InvoiceRequestValidationTest {
         assertThat(invalidFields(sendWith(adjustment("필터", "가".repeat(501), "1", 10_000L))))
                 .containsExactly("adjustments[0].reason");
         assertThat(invalidFields(sendWith(adjustment("필터", "가".repeat(500), "1", 10_000L)))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("수량 단위는 생략할 수 있지만 보낸다면 공백만 있거나 20자를 넘을 수 없다")
+    void validatesUnit() {
+        assertThat(invalidFields(sendWith(adjustmentWithUnit(null)))).isEmpty();
+        assertThat(invalidFields(sendWith(adjustmentWithUnit("개")))).isEmpty();
+        assertThat(invalidFields(sendWith(adjustmentWithUnit("가".repeat(20))))).isEmpty();
+        assertThat(invalidFields(sendWith(adjustmentWithUnit(" ")))).containsExactly("adjustments[0].unit");
+        assertThat(invalidFields(sendWith(adjustmentWithUnit("가".repeat(21))))).containsExactly("adjustments[0].unit");
     }
 
     @ParameterizedTest
@@ -145,8 +155,13 @@ class InvoiceRequestValidationTest {
         return new SendInvoiceRequest(List.of(adjustment), null, null);
     }
 
+    private static InvoiceAdjustmentRequest adjustmentWithUnit(String unit) {
+        return new InvoiceAdjustmentRequest(
+                AdjustmentType.ADDITION, "필터", null, BigDecimal.ONE, unit, 10_000L, VatType.NOT_APPLICABLE);
+    }
+
     private static InvoiceAdjustmentRequest adjustment(String title, String reason, String quantity, Long unitPrice) {
-        return new InvoiceAdjustmentRequest(AdjustmentType.ADDITION, title, reason, new BigDecimal(quantity), unitPrice, VatType.NOT_APPLICABLE);
+        return new InvoiceAdjustmentRequest(AdjustmentType.ADDITION, title, reason, new BigDecimal(quantity), null, unitPrice, VatType.NOT_APPLICABLE);
     }
 
     private List<String> invalidFields(Object request) {

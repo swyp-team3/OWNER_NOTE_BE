@@ -2,6 +2,8 @@ package com.ownernote.invoice.controller;
 
 import com.ownernote.auth.mock.LoginMember;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
+import com.ownernote.invoice.controller.dto.InvoicePreviewRequest;
+import com.ownernote.invoice.controller.dto.InvoicePreviewResponse;
 import com.ownernote.invoice.controller.dto.SendInvoiceRequest;
 import com.ownernote.invoice.controller.dto.SendInvoiceResponse;
 import com.ownernote.invoice.controller.dto.SkipInvoiceResponse;
@@ -27,6 +29,15 @@ public class InvoiceController {
     @GetMapping("/{dealId}/invoice-context")
     public InvoiceContextResponse getInvoiceContext(@LoginMember Long memberId, @PathVariable Long dealId) {
         return invoiceQueryService.getInvoiceContext(memberId, dealId);
+    }
+
+    @PostMapping("/{dealId}/invoice/preview")
+    public InvoicePreviewResponse previewInvoice(
+            @LoginMember Long memberId,
+            @PathVariable Long dealId,
+            @Valid @RequestBody InvoicePreviewRequest request
+    ) {
+        return invoiceQueryService.previewInvoice(memberId, dealId, request);
     }
 
     @PostMapping("/{dealId}/invoice")

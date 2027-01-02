@@ -5893,7 +5893,7 @@
         ],
         "operationId": "previewInvoice",
         "summary": "청구서 미리보기",
-        "description": "범위 확인 · 로그인\n\n견적 합계에 추가 금액을 더하고 차감액과 이미 받은 돈을 빼서 청구금액을 계산합니다. 추가 금액의 부가세는 견적서와 같은 방식으로 계산합니다. 조정 방향은 adjustmentType으로 정하고 수량과 단가는 양수로 입력합니다.\n\n전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서도 발행한 청구서가 없다면 추가로 받을 금액을 청구할 수 있습니다. 추가 청구금액은 견적 합계에 조정 금액을 반영한 뒤 이미 받은 전액을 뺀 값입니다.",
+        "description": "범위 확인 · 로그인\n\n청구서를 보내기 전에 화면에 보여 줄 값을 계산합니다. 청구서, 조정 항목, 거래를 저장하거나 바꾸지 않습니다. 작업을 완료한 거래(WORK_COMPLETED), 또는 전액을 받아 입금 완료가 된 거래(PAYMENT_COMPLETED)에서 이미 발행한 청구서가 없을 때 호출할 수 있습니다.\n\n청구금액은 견적 합계에 추가 금액을 더하고 차감액과 이미 받은 돈을 뺀 값입니다. 0원이면 0원으로 돌려줍니다. 음수이면 INVALID_ADJUSTMENT입니다. 조정 항목의 부가세는 발송과 같이 항목마다 vatType으로 계산합니다. 조정 방향은 adjustmentType으로 정하고 수량과 단가는 양수로 입력합니다. 응답에서는 조정 항목도 양수 금액의 한 줄로 내려가며 adjustmentType으로 구분합니다.\n\n사업장 정보와 입금 계좌는 견적서에 기록된 값이 아니라 사업장의 현재 값입니다. 입력한 값은 발송 요청과 같은 형식입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5919,43 +5919,110 @@
                   "example": {
                     "summary": "성공 예시",
                     "value": {
-                      "supplyAmount": 170000,
-                      "vatAmount": 0,
-                      "totalAmount": 170000,
-                      "receivedAmount": 50000,
-                      "invoiceAmount": 120000,
-                      "adjustments": [
+                      "customerName": "김고객",
+                      "issuedDate": "2026-12-28",
+                      "paymentDueDate": "2026-12-31",
+                      "business": {
+                        "businessName": "깔끔클린",
+                        "representativeName": "박사장",
+                        "registrationNumber": "123-45-67890",
+                        "businessAddress": "서울특별시 강남구 테헤란로 1",
+                        "businessType": "서비스업",
+                        "businessCategory": "청소",
+                        "phone": "010-1234-5678",
+                        "bank": "국민은행",
+                        "accountNumber": "123456-78-901234",
+                        "accountHolder": "박사장"
+                      },
+                      "items": [
                         {
+                          "name": "에어컨 청소",
+                          "unit": "대",
+                          "quantity": 2,
+                          "unitPrice": 70000,
+                          "vatType": "NOT_APPLICABLE",
+                          "supplyAmount": 140000,
+                          "vatAmount": 0
+                        },
+                        {
+                          "name": "필터 교체",
                           "adjustmentType": "ADDITION",
-                          "title": "필터 교체",
+                          "unit": "개",
                           "quantity": 1,
                           "unitPrice": 10000,
+                          "vatType": "NOT_APPLICABLE",
                           "supplyAmount": 10000,
-                          "vatAmount": 0,
-                          "amount": 10000
+                          "vatAmount": 0
+                        },
+                        {
+                          "name": "할인",
+                          "adjustmentType": "DEDUCTION",
+                          "quantity": 1,
+                          "unitPrice": 5000,
+                          "vatType": "NOT_APPLICABLE",
+                          "supplyAmount": 5000,
+                          "vatAmount": 0
                         }
-                      ]
+                      ],
+                      "supplyAmount": 145000,
+                      "vatAmount": 0,
+                      "totalAmount": 145000,
+                      "deductionAmount": 5000,
+                      "depositAmount": 50000,
+                      "depositCoveredDate": "2026-12-10",
+                      "receivedAmount": 50000,
+                      "invoiceAmount": 95000,
+                      "customerNote": "필터 교체 비용이 추가되었습니다."
                     }
                   },
                   "additionalCharge": {
                     "summary": "전액 16만 원 입금 후 1만 원 추가 청구",
                     "value": {
+                      "customerName": "김고객",
+                      "issuedDate": "2026-12-28",
+                      "paymentDueDate": "2026-12-31",
+                      "business": {
+                        "businessName": "깔끔클린",
+                        "representativeName": "박사장",
+                        "registrationNumber": "123-45-67890",
+                        "businessAddress": "서울특별시 강남구 테헤란로 1",
+                        "businessType": "서비스업",
+                        "businessCategory": "청소",
+                        "phone": "010-1234-5678",
+                        "bank": "국민은행",
+                        "accountNumber": "123456-78-901234",
+                        "accountHolder": "박사장"
+                      },
+                      "items": [
+                        {
+                          "name": "에어컨 청소",
+                          "unit": "대",
+                          "quantity": 1,
+                          "unitPrice": 160000,
+                          "vatType": "NOT_APPLICABLE",
+                          "supplyAmount": 160000,
+                          "vatAmount": 0
+                        },
+                        {
+                          "name": "필터 교체",
+                          "adjustmentType": "ADDITION",
+                          "unit": "개",
+                          "quantity": 1,
+                          "unitPrice": 10000,
+                          "vatType": "NOT_APPLICABLE",
+                          "supplyAmount": 10000,
+                          "vatAmount": 0
+                        }
+                      ],
                       "supplyAmount": 170000,
                       "vatAmount": 0,
                       "totalAmount": 170000,
+                      "deductionAmount": 0,
+                      "depositAmount": 50000,
+                      "depositCoveredDate": "2026-12-10",
                       "receivedAmount": 160000,
                       "invoiceAmount": 10000,
-                      "adjustments": [
-                        {
-                          "adjustmentType": "ADDITION",
-                          "title": "필터 교체",
-                          "quantity": 1,
-                          "unitPrice": 10000,
-                          "supplyAmount": 10000,
-                          "vatAmount": 0,
-                          "amount": 10000
-                        }
-                      ]
+                      "customerNote": "필터 교체 비용이 추가되었습니다."
                     }
                   }
                 }
@@ -5984,11 +6051,11 @@
                       "error": {
                         "code": "VALIDATION_FAILED",
                         "message": "입력 내용을 확인해 주세요.",
-                        "requestId": "req_example_30_400",
+                        "requestId": "req_example_31_400",
                         "retryable": false,
                         "details": [
                           {
-                            "field": "estimateId",
+                            "field": "adjustments",
                             "code": "REQUIRED"
                           }
                         ]
@@ -6064,7 +6131,7 @@
             }
           },
           "409": {
-            "description": "INVOICE_CONFLICT · 견적서나 입금 내역이 달라졌어요. 다시 확인해 주세요.\n\nINVOICE_ALREADY_ISSUED · 이미 발행한 청구서가 있습니다.",
+            "description": "INVOICE_ALREADY_ISSUED · 이미 발행한 청구서가 있습니다.\n\nINVALID_DEAL_STATUS · 현재 거래 단계에서는 처리할 수 없어요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -6079,25 +6146,25 @@
                   "$ref": "#/components/schemas/ErrorResponse"
                 },
                 "examples": {
-                  "example": {
-                    "summary": "견적서나 입금 내역이 달라졌어요. 다시 확인해 주세요.",
-                    "value": {
-                      "error": {
-                        "code": "INVOICE_CONFLICT",
-                        "message": "견적서나 입금 내역이 달라졌어요. 다시 확인해 주세요.",
-                        "requestId": "req_example_30_409",
-                        "retryable": false,
-                        "details": []
-                      }
-                    }
-                  },
                   "alreadyIssued": {
                     "summary": "이미 청구서를 발행한 거래",
                     "value": {
                       "error": {
                         "code": "INVOICE_ALREADY_ISSUED",
                         "message": "이미 발행한 청구서가 있어요.",
-                        "requestId": "req_example_invoice_already_issued",
+                        "requestId": "req_example_invoice_preview_already_issued",
+                        "retryable": false,
+                        "details": []
+                      }
+                    }
+                  },
+                  "invalidDealStatus": {
+                    "summary": "현재 거래 단계에서는 처리할 수 없어요.",
+                    "value": {
+                      "error": {
+                        "code": "INVALID_DEAL_STATUS",
+                        "message": "현재 거래 단계에서는 처리할 수 없어요.",
+                        "requestId": "req_example_invoice_preview_send_invalid_status",
                         "retryable": false,
                         "details": []
                       }
@@ -6108,7 +6175,7 @@
             }
           },
           "422": {
-            "description": "INVALID_ADJUSTMENT · 조정 금액을 확인해 주세요.",
+            "description": "INVALID_ADJUSTMENT · 조정 금액을 확인해 주세요.\n\nPAST_DUE_DATE · 오늘 또는 이후 날짜를 선택해 주세요.",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -6129,9 +6196,26 @@
                       "error": {
                         "code": "INVALID_ADJUSTMENT",
                         "message": "조정 금액을 확인해 주세요.",
-                        "requestId": "req_example_30_422",
+                        "requestId": "req_example_31_422",
                         "retryable": false,
                         "details": []
+                      }
+                    }
+                  },
+                  "pastDueDate": {
+                    "summary": "지난 날짜를 입금 예정일로 보냄",
+                    "value": {
+                      "error": {
+                        "code": "PAST_DUE_DATE",
+                        "message": "오늘 또는 이후 날짜를 선택해 주세요.",
+                        "requestId": "req_example_invoice_preview_send_past_due_date",
+                        "retryable": false,
+                        "details": [
+                          {
+                            "field": "paymentDueDate",
+                            "code": "INVALID_VALUE"
+                          }
+                        ]
                       }
                     }
                   }
@@ -6165,28 +6249,44 @@
                 "example": {
                   "summary": "요청 예시",
                   "value": {
-                    "estimateId": "501",
                     "adjustments": [
                       {
                         "adjustmentType": "ADDITION",
                         "title": "필터 교체",
                         "quantity": 1,
-                        "unitPrice": 10000
+                        "unit": "개",
+                        "unitPrice": 10000,
+                        "vatType": "NOT_APPLICABLE"
+                      },
+                      {
+                        "adjustmentType": "DEDUCTION",
+                        "title": "할인",
+                        "quantity": 1,
+                        "unitPrice": 5000,
+                        "vatType": "NOT_APPLICABLE"
                       }
                     ],
+                    "customerNote": "필터 교체 비용이 추가되었습니다.",
                     "paymentDueDate": "2026-12-31"
+                  }
+                },
+                "noAdjustments": {
+                  "summary": "조정 항목 없이 미리보기",
+                  "value": {
+                    "adjustments": []
                   }
                 },
                 "additionalCharge": {
                   "summary": "전액 입금 후 추가 금액 미리보기",
                   "value": {
-                    "estimateId": "501",
                     "adjustments": [
                       {
                         "adjustmentType": "ADDITION",
                         "title": "필터 교체",
                         "quantity": 1,
-                        "unitPrice": 10000
+                        "unit": "개",
+                        "unitPrice": 10000,
+                        "vatType": "NOT_APPLICABLE"
                       }
                     ],
                     "paymentDueDate": "2026-12-31"
@@ -12872,6 +12972,13 @@
             "multipleOf": 0.1,
             "description": "수량. 0보다 크고 소수 한 자리까지 허용합니다."
           },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "pattern": "\\S",
+            "description": "수량 단위. 생략할 수 있습니다."
+          },
           "unitPrice": {
             "type": "integer",
             "format": "int64",
@@ -12963,12 +13070,6 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "estimateId": {
-            "type": "string",
-            "minLength": 1,
-            "pattern": "^\\S+$",
-            "description": "견적서 ID. 수정본이 생기면 바뀝니다."
-          },
           "adjustments": {
             "type": "array",
             "items": {
@@ -12980,7 +13081,7 @@
           "paymentDueDate": {
             "type": "string",
             "format": "date",
-            "description": "입금 예정일"
+            "description": "입금 예정일. 오늘 또는 이후 날짜만 가능합니다. 미리보기에서는 거래를 바꾸지 않고 응답에만 담습니다. 생략하면 거래의 입금 예정일을 씁니다."
           },
           "customerNote": {
             "type": "string",
@@ -12990,7 +13091,6 @@
           }
         },
         "required": [
-          "estimateId",
           "adjustments"
         ]
       },
@@ -13025,27 +13125,75 @@
       "InvoicePreviewResponse": {
         "type": "object",
         "additionalProperties": false,
+        "description": "청구서 미리보기입니다. 저장하지 않고 계산한 값입니다.",
         "properties": {
+          "customerName": {
+            "type": "string",
+            "description": "고객명. 없으면 생략합니다."
+          },
+          "customerCompanyName": {
+            "type": "string",
+            "description": "고객 상호명. 사업자 고객일 때만 있습니다."
+          },
+          "issuedDate": {
+            "type": "string",
+            "format": "date",
+            "description": "청구일자. 미리보기한 날짜이며 한국 시간 기준입니다."
+          },
+          "paymentDueDate": {
+            "type": "string",
+            "format": "date",
+            "description": "입금 예정일. 요청 값이 있으면 그 값, 없으면 거래의 값입니다. 정하지 않았으면 생략합니다."
+          },
+          "business": {
+            "$ref": "#/components/schemas/InvoicePreviewBusiness"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoicePreviewItem"
+            },
+            "description": "견적 품목 뒤에 조정 항목(추가·차감)이 요청 순서대로 옵니다. 차감 항목의 금액도 양수입니다."
+          },
           "supplyAmount": {
             "type": "integer",
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "공급가액 (원)"
+            "description": "공급가액 합계 (원). 견적 품목과 추가 항목의 공급가액을 더하고 차감 항목의 공급가액을 뺀 값입니다."
           },
           "vatAmount": {
             "type": "integer",
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "세액 (원)"
+            "description": "세액 합계 (원). 견적 품목과 추가 항목의 세액을 더하고 차감 항목의 세액을 뺀 값입니다."
           },
           "totalAmount": {
             "type": "integer",
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "공급가액과 세액의 합계 (원)"
+            "description": "공급가액과 세액의 합계 (원). 부가세를 포함합니다."
+          },
+          "deductionAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "빼는 금액 (원). 차감 항목의 부가세 포함 금액을 모두 더한 값입니다. 차감 항목이 없으면 0원입니다."
+          },
+          "depositAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "견적서의 계약금 (원)"
+          },
+          "depositCoveredDate": {
+            "type": "string",
+            "format": "date",
+            "description": "입금이 계약금을 모두 채운 날짜. 계약금이 0원이거나 아직 다 채우지 못했으면 생략합니다."
           },
           "receivedAmount": {
             "type": "integer",
@@ -13059,24 +13207,26 @@
             "format": "int64",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "청구 당시 합계에서 이미 받은 돈을 뺀 금액 (원)"
+            "description": "청구금액 (원). 합계에서 이미 받은 돈을 뺀 값이며 0원일 수 있습니다."
           },
-          "adjustments": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InvoiceAdjustmentResponse"
-            },
-            "minItems": 0,
-            "description": "추가·차감 항목. 없으면 빈 배열을 보냅니다."
+          "customerNote": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "문서에 표시할 고객 전달 내용"
           }
         },
         "required": [
+          "issuedDate",
+          "business",
+          "items",
           "supplyAmount",
           "vatAmount",
           "totalAmount",
+          "deductionAmount",
+          "depositAmount",
           "receivedAmount",
-          "invoiceAmount",
-          "adjustments"
+          "invoiceAmount"
         ]
       },
       "InvoiceResponse": {
@@ -14153,6 +14303,110 @@
           "dealId",
           "status",
           "invoiceSkipped"
+        ]
+      },
+      "InvoicePreviewBusiness": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "청구서에 표시할 사업장 정보입니다. 견적서가 아니라 사업장의 현재 값이며, 없는 값은 생략합니다.",
+        "properties": {
+          "businessName": {
+            "type": "string",
+            "description": "상호명"
+          },
+          "representativeName": {
+            "type": "string",
+            "description": "대표자 성명"
+          },
+          "registrationNumber": {
+            "type": "string",
+            "description": "사업자등록번호"
+          },
+          "businessAddress": {
+            "type": "string",
+            "description": "사업장 주소"
+          },
+          "businessType": {
+            "type": "string",
+            "description": "업태"
+          },
+          "businessCategory": {
+            "type": "string",
+            "description": "종목"
+          },
+          "phone": {
+            "type": "string",
+            "description": "연락처"
+          },
+          "bank": {
+            "type": "string",
+            "description": "입금받을 은행명"
+          },
+          "accountNumber": {
+            "type": "string",
+            "description": "입금받을 계좌번호"
+          },
+          "accountHolder": {
+            "type": "string",
+            "description": "예금주"
+          }
+        }
+      },
+      "InvoicePreviewItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "청구서 표에 한 줄씩 표시할 품목입니다. 견적 품목, 추가 항목, 차감 항목입니다. 금액은 모두 양수이며 더할지 뺄지는 adjustmentType으로 구분합니다.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "품명. 조정 항목은 항목명입니다."
+          },
+          "adjustmentType": {
+            "$ref": "#/components/schemas/AdjustmentType",
+            "description": "조정 항목일 때만 있습니다. ADDITION이면 더하고 DEDUCTION이면 뺍니다. 견적 품목이면 생략합니다."
+          },
+          "unit": {
+            "type": "string",
+            "description": "수량 단위. 없으면 생략합니다."
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.1,
+            "description": "수량"
+          },
+          "unitPrice": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "단가 (원)"
+          },
+          "vatType": {
+            "$ref": "#/components/schemas/VatType"
+          },
+          "supplyAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "품목별 공급가액 (원)"
+          },
+          "vatAmount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "품목별 세액 (원)"
+          }
+        },
+        "required": [
+          "name",
+          "quantity",
+          "unitPrice",
+          "vatType",
+          "supplyAmount",
+          "vatAmount"
         ]
       }
     },

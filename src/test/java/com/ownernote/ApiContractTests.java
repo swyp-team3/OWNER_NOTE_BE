@@ -17,6 +17,8 @@ import com.ownernote.estimate.controller.dto.EstimateParseResult;
 import com.ownernote.estimate.controller.dto.SharedDocumentResponse;
 import com.ownernote.invoice.controller.dto.InvoiceContextPayment;
 import com.ownernote.invoice.controller.dto.InvoiceContextResponse;
+import com.ownernote.invoice.controller.dto.AdjustmentType;
+import com.ownernote.invoice.controller.dto.InvoicePreviewItem;
 import com.ownernote.invoice.controller.dto.InvoicePreviewResponse;
 import com.ownernote.invoice.controller.dto.InvoiceResponse;
 import com.ownernote.invoice.controller.dto.SendInvoiceResponse;
@@ -312,6 +314,7 @@ class ApiContractTests {
         JsonNode preview = example(DEAL_DETAIL_PATH + "/invoice/preview", "post", "responses/200", "additionalCharge");
         InvoicePreviewResponse estimate = mapper.treeToValue(preview, InvoicePreviewResponse.class);
         assertThat(estimate.invoiceAmount()).isEqualTo(10_000L);
+        assertThat(serialize(estimate)).isEqualTo(preview);
 
         JsonNode sent = example(DEAL_DETAIL_PATH + "/invoice", "post", "responses/200", "additionalCharge");
         SendInvoiceResponse issued = mapper.treeToValue(sent, SendInvoiceResponse.class);
@@ -320,6 +323,28 @@ class ApiContractTests {
         assertThat(issued.invoice().receivedAmountAtIssue()).isEqualTo(prepaid.receivedAmount());
         assertThat(issued.invoice().remainingAmount()).isEqualTo(estimate.invoiceAmount());
         assertThat(issued.invoice().payments().getFirst().amount()).isEqualTo(160_000L);
+    }
+
+    @Test
+    @DisplayName("청구서 미리보기 응답 예시는 품목 금액과 합계가 맞고 DTO와 같은 모양이다")
+    void invoicePreviewExamplesAreConsistent() throws IOException {
+        for (String name : new String[]{"example", "additionalCharge"}) {
+            JsonNode json = example(DEAL_DETAIL_PATH + "/invoice/preview", "post", "responses/200", name);
+            InvoicePreviewResponse preview = mapper.treeToValue(json, InvoicePreviewResponse.class);
+
+            assertThat(serialize(preview)).isEqualTo(json);
+            assertThat(preview.totalAmount()).isEqualTo(preview.supplyAmount() + preview.vatAmount());
+            assertThat(preview.invoiceAmount()).isEqualTo(preview.totalAmount() - preview.receivedAmount());
+            assertThat(preview.items().stream()
+                    .mapToLong(item -> item.adjustmentType() == AdjustmentType.DEDUCTION ? -item.supplyAmount() : item.supplyAmount())
+                    .sum())
+                    .isEqualTo(preview.supplyAmount());
+            assertThat(preview.items().stream()
+                    .filter(item -> item.adjustmentType() == AdjustmentType.DEDUCTION)
+                    .mapToLong(item -> item.supplyAmount() + item.vatAmount())
+                    .sum())
+                    .isEqualTo(preview.deductionAmount());
+        }
     }
 
     @Test
