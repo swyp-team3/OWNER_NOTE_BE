@@ -5037,7 +5037,7 @@
         ],
         "operationId": "confirmWork",
         "summary": "작업 확정",
-        "description": "P0 후보 · 로그인\n\n확정된 견적에서 작업 확정을 누르면 작업 중으로 바뀝니다.",
+        "description": "P0 후보 · 로그인\n\n확정된 견적에서 작업 확정을 누르면 작업 중으로 바뀝니다. 작업 확정은 받은 돈과 받을 돈을 바꾸지 않으므로 응답에 금액을 담지 않습니다. 작업 완료 전에 전액을 받았어도 거래 단계는 작업 중입니다.",
         "security": [
           {
             "OwnerNoteBearer": []
@@ -5057,7 +5057,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkProgressResponse"
+                  "$ref": "#/components/schemas/ConfirmWorkResponse"
                 },
                 "examples": {
                   "example": {
@@ -5065,9 +5065,7 @@
                     "value": {
                       "dealId": "301",
                       "status": "WORK_IN_PROGRESS",
-                      "workConfirmedAt": "2026-12-27T18:10:00+09:00",
-                      "receivedAmount": 50000,
-                      "remainingAmount": 110000
+                      "workConfirmedAt": "2026-12-27T18:10:00+09:00"
                     }
                   }
                 }
@@ -12482,6 +12480,32 @@
           "shareUrl",
           "payments",
           "sendRequestedAt"
+        ]
+      },
+      "ConfirmWorkResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "작업 확정 결과입니다.",
+        "properties": {
+          "dealId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "description": "거래 ID"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DealStatus"
+          },
+          "workConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "작업 확정 일시"
+          }
+        },
+        "required": [
+          "dealId",
+          "status",
+          "workConfirmedAt"
         ]
       },
       "WorkProgressResponse": {

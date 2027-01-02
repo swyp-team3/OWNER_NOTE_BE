@@ -2,6 +2,7 @@ package com.ownernote;
 
 import com.ownernote.deal.controller.dto.CompleteWorkRequest;
 import com.ownernote.deal.controller.dto.CompleteWorkResponse;
+import com.ownernote.deal.controller.dto.ConfirmWorkResponse;
 import com.ownernote.deal.controller.dto.DealDetailResponse;
 import com.ownernote.deal.controller.dto.DealListItem;
 import com.ownernote.deal.controller.dto.DealListResponse;
@@ -162,6 +163,20 @@ class ApiContractTests {
         assertThat(list.items()).extracting(deal -> deal.workScheduledDayOfWeek())
                 .containsExactly(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, null);
         assertThat(list.items().getLast().workScheduledAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("작업 확정 응답은 거래 ID, 작업 중 상태, 작업 확정 일시만 보내고 금액은 보내지 않는다")
+    void confirmWorkReturnsOnlyConfirmedWork() throws IOException {
+        JsonNode json = example(DEAL_DETAIL_PATH + "/work/confirm", "post", "responses/200", "example");
+        ConfirmWorkResponse response = mapper.treeToValue(json, ConfirmWorkResponse.class);
+
+        assertThat(response.dealId()).isEqualTo("301");
+        assertThat(response.status()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        assertThat(response.workConfirmedAt().toInstant())
+                .isEqualTo(OffsetDateTime.parse("2026-12-27T18:10:00+09:00").toInstant());
+        assertThat(json.has("receivedAmount")).isFalse();
+        assertThat(json.has("remainingAmount")).isFalse();
     }
 
     @Test

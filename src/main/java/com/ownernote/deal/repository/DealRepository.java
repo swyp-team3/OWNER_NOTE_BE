@@ -10,8 +10,18 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface DealRepository extends JpaRepository<Deal, Long> {
+
+    @Query("""
+            select d
+            from Deal d
+            join Business b on d.businessId = b.businessId
+            where d.dealId = :dealId
+              and b.memberId = :memberId
+            """)
+    Optional<Deal> findByDealIdAndMemberId(@Param("dealId") Long dealId, @Param("memberId") Long memberId);
 
     @Query("""
             select d.status as status, count(d) as dealCount

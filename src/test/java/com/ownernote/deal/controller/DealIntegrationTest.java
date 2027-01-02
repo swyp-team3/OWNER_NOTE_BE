@@ -33,7 +33,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.CACHE_CONTROL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -716,6 +718,91 @@ class DealIntegrationTest {
                     .andExpect(jsonPath("$.totalCount").value(2));
             mockMvc.perform(get("/api/v1/deals/summary").header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(jsonPath("$.workCompletedOrPaymentPendingCount").value(2));
+        }
+    }
+
+    @Nested
+    @DisplayName("작업 확정 (POST /api/v1/deals/{dealId}/work/confirm)")
+    class ConfirmWork {
+
+        private static final String PATH = "/api/v1/deals/{dealId}/work/confirm";
+
+        @Test
+        @DisplayName("토큰 없이 요청하면 401 UNAUTHENTICATED를 반환한다")
+        void rejectsRequestWithoutToken() throws Exception {
+            mockMvc.perform(post(PATH, 1L))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("UNAUTHENTICATED"));
+        }
+
+        @Test
+        @DisplayName("견적 확정 거래를 작업 중으로 바꾸고 작업 확정 일시를 반환한다")
+        void confirmsWorkAndReturnsConfirmedAt() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "보일러 점검", DealStatus.ESTIMATE_CONFIRMED, null, 300_000);
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(CACHE_CONTROL, "no-store"))
+                    .andExpect(jsonPath("$.dealId").value(dealId.toString()))
+                    .andExpect(jsonPath("$.status").value("WORK_IN_PROGRESS"))
+                    .andExpect(jsonPath("$.workConfirmedAt").value(endsWith("+09:00")))
+                    .andExpect(jsonPath("$.receivedAmount").doesNotExist())
+                    .andExpect(jsonPath("$.remainingAmount").doesNotExist());
+
+            Deal deal = dealRepository.findById(dealId).orElseThrow();
+            assertThat(deal.getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
+            assertThat(deal.getConfirmedAt()).isNotNull();
+        }
+
+        @Test
+        @DisplayName("견적 확정 상태가 아닌 거래는 409 INVALID_DEAL_STATUS를 반환하고 상태를 바꾸지 않는다")
+        void rejectsDealNotEstimateConfirmed() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "이미 작업 중", DealStatus.WORK_IN_PROGRESS, null, 300_000);
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_DEAL_STATUS"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus())
+                    .isEqualTo(DealStatus.WORK_IN_PROGRESS);
+        }
+
+        @Test
+        @DisplayName("없는 거래와 다른 회원의 거래는 404 RESOURCE_NOT_FOUND를 반환한다")
+        void returnsNotFoundForMissingOrOthersDeal() throws Exception {
+            Long othersDealId = saveUnpaidDeal(saveBusiness(2L), "남의 거래", DealStatus.ESTIMATE_CONFIRMED, null, 300_000);
+
+            mockMvc.perform(post(PATH, othersDealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+            mockMvc.perform(post(PATH, 999_999L).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+
+            assertThat(dealRepository.findById(othersDealId).orElseThrow().getStatus())
+                    .isEqualTo(DealStatus.ESTIMATE_CONFIRMED);
+        }
+
+        @Test
+        @DisplayName("거래 ID가 숫자가 아니면 400 VALIDATION_FAILED를 반환하고 dealId 오류를 알려준다")
+        void rejectsNonNumericDealId() throws Exception {
+            mockMvc.perform(post(PATH, "abc").header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.details[0].field").value("dealId"));
+        }
+
+        @Test
+        @DisplayName("전액을 먼저 받은 거래도 작업 중으로 바꾸고 입금 완료로 바꾸지 않는다")
+        void keepsWorkInProgressEvenIfFullyPaidBeforeConfirm() throws Exception {
+            Long dealId = saveUnpaidDeal(saveBusiness(1L), "선입금 거래", DealStatus.ESTIMATE_CONFIRMED, null, 300_000);
+            paymentRepository.save(Payment.create(dealId, new Money(300_000), LocalDate.now(clock), PaymentMethod.CASH));
+
+            mockMvc.perform(post(PATH, dealId).header(AUTHORIZATION, "Bearer mock-1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("WORK_IN_PROGRESS"));
+
+            assertThat(dealRepository.findById(dealId).orElseThrow().getStatus()).isEqualTo(DealStatus.WORK_IN_PROGRESS);
         }
     }
 

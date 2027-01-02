@@ -54,6 +54,28 @@ class DealRepositoryTest {
     }
 
     @Nested
+    @DisplayName("회원의 거래 조회")
+    class FindByDealIdAndMemberId {
+
+        @Test
+        @DisplayName("회원의 거래를 조회한다")
+        void findsDealOfMember() {
+            Deal deal = dealRepository.save(DealFixture.deal(businessId, DealStatus.ESTIMATE_CONFIRMED, null, null));
+
+            assertThat(dealRepository.findByDealIdAndMemberId(deal.getDealId(), MEMBER_ID)).contains(deal);
+        }
+
+        @Test
+        @DisplayName("다른 회원의 거래와 없는 거래는 조회하지 않는다")
+        void excludesOthersAndMissingDeals() {
+            Deal othersDeal = dealRepository.save(DealFixture.deal(otherBusinessId, DealStatus.ESTIMATE_CONFIRMED, null, null));
+
+            assertThat(dealRepository.findByDealIdAndMemberId(othersDeal.getDealId(), MEMBER_ID)).isEmpty();
+            assertThat(dealRepository.findByDealIdAndMemberId(999_999L, MEMBER_ID)).isEmpty();
+        }
+    }
+
+    @Nested
     @DisplayName("상태별 거래 수 조회")
     class CountByStatus {
 
