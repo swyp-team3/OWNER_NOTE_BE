@@ -11,6 +11,8 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_REMOTEIPHEADER: X-Real-IP
       OWNERNOTE_AUTH_KAKAO_APP_ID: "1720564"
       OWNERNOTE_AUTH_APPLE_CLIENT_ID: com.swyp.workandpay
     secrets:

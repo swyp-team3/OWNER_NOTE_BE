@@ -106,7 +106,7 @@ public class AppleClient {
         }
         Jwt jwt = verify(response.identityToken());
         String nonce = jwt.getClaimAsString("nonce");
-        if (!identity.subject().equals(jwt.getSubject()) || (nonce != null && !nonce.equals(identity.nonce()))) {
+        if (nonce == null || !nonce.equals(identity.nonce()) || !identity.subject().equals(jwt.getSubject())) {
             throw new AuthException(AuthError.INVALID_PROVIDER_CREDENTIAL);
         }
     }

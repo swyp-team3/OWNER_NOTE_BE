@@ -82,6 +82,10 @@ sudo docker compose --project-directory /opt/swyp/deploy \
 배포할 때 검증한 후보를 `/opt/swyp/deploy/compose.yaml`에 반영합니다.
 Client Secret을 교체할 때는 새 버전 파일을 준비하고 Compose의 `file` 경로를 바꿉니다.
 
+토큰 갱신은 서버 한 대에서 클라이언트 IP당 30초에 60건이 기본값입니다.
+개발 서버에서는 Nginx가 설정한 `X-Real-IP`를 Tomcat이 읽습니다.
+개발 환경에서 한도를 바꾸려면 `ownernote.auth.refresh.max-requests`를 설정합니다.
+
 ## 헬스 체크
 
 서버를 실행한 뒤 다른 터미널에서 확인합니다. 포트를 변경했다면 주소에도 반영합니다.

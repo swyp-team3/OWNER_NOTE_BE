@@ -20,6 +20,9 @@ import com.ownernote.member.repository.MemberRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -141,11 +144,13 @@ class AppleLoginTests {
         assertThat(sessions.count()).isOne();
     }
 
-    @Test
-    @DisplayName("nonce가 다른 경우 Apple 인가 코드를 교환하지 않고 가입을 거절한다")
-    void rejectsWrongNonce() throws Exception {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "another-nonce")
+    @DisplayName("앱이 전달한 ID 토큰의 nonce가 없거나 다르면 인가 코드를 교환하지 않는다")
+    void rejectsInvalidIdentityNonce(String nonce) throws Exception {
         AppleChallenge challenge = start();
-        login(challenge, token("another-nonce", CLIENT_ID, SUBJECT, Instant.now().plusSeconds(300), apple.key()), null)
+        login(challenge, token(nonce, CLIENT_ID, SUBJECT, Instant.now().plusSeconds(300), apple.key()), null)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("APPLE_CHALLENGE_INVALID"));
         assertThat(members.count()).isZero();
@@ -185,6 +190,20 @@ class AppleLoginTests {
         expectCodeExchange(token(challenge.nonce(), CLIENT_ID, "other-member", deadline, apple.key()));
         assertInvalid(challenge, token(challenge.nonce(), CLIENT_ID, SUBJECT, deadline, apple.key()));
         assertThat(members.findByOauthProviderAndSocialUserId(OAuthProvider.APPLE, SUBJECT)).isEmpty();
+        assertThat(sessions.count()).isZero();
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "another-nonce")
+    @DisplayName("코드 교환으로 받은 ID 토큰의 nonce가 없거나 다르면 회원이나 세션을 만들지 않는다")
+    void rejectsInvalidCodeExchangeNonce(String nonce) throws Exception {
+        AppleChallenge challenge = start();
+        Instant deadline = Instant.now().plusSeconds(300);
+        expectCodeExchange(token(nonce, CLIENT_ID, SUBJECT, deadline, apple.key()));
+
+        assertInvalid(challenge, token(challenge.nonce(), CLIENT_ID, SUBJECT, deadline, apple.key()));
+        assertThat(members.count()).isZero();
         assertThat(sessions.count()).isZero();
     }
 
