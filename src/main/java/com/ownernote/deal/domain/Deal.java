@@ -4,6 +4,7 @@ import com.ownernote.common.exception.BusinessException;
 import com.ownernote.deal.exception.DealErrorCode;
 import com.ownernote.global.domain.BaseTimeEntity;
 import com.ownernote.global.domain.Money;
+import com.ownernote.global.http.IdempotencyKey;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,6 +12,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -20,6 +23,9 @@ import java.time.LocalDateTime;
 
 @Getter
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(
+        name = "uk_deal_idempotency_key",
+        columnNames = {"business_id", "idempotency_key"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Deal extends BaseTimeEntity {
 
@@ -57,6 +63,9 @@ public class Deal extends BaseTimeEntity {
     @Column(nullable = false, length = 64, unique = true)
     private String shareToken;
 
+    @Column(nullable = false, length = IdempotencyKey.MAX_LENGTH)
+    private String idempotencyKey;
+
     public static Deal create(
             Long businessId,
             Long customerId,
@@ -64,6 +73,7 @@ public class Deal extends BaseTimeEntity {
             LocalDate scheduledDate,
             LocalDate paymentDueDate,
             String shareToken,
+            String idempotencyKey,
             LocalDateTime statusChangedAt
     ) {
         Deal deal = new Deal();
@@ -73,6 +83,7 @@ public class Deal extends BaseTimeEntity {
         deal.scheduledDate = scheduledDate;
         deal.paymentDueDate = paymentDueDate;
         deal.shareToken = shareToken;
+        deal.idempotencyKey = idempotencyKey;
         deal.status = DealStatus.ESTIMATE_SENT;
         deal.statusChangedAt = statusChangedAt;
         return deal;

@@ -39,6 +39,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.CACHE_CONTROL;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -246,7 +247,7 @@ class DealIntegrationTest {
         @Test
         @DisplayName("지원하지 않는 HTTP 메서드는 500이 아니라 스프링의 기본 오류 상태로 응답한다")
         void doesNotTurnUnsupportedMethodInto500() throws Exception {
-            mockMvc.perform(post(PATH).header(AUTHORIZATION, "Bearer mock-1"))
+            mockMvc.perform(delete(PATH).header(AUTHORIZATION, "Bearer mock-1"))
                     .andExpect(status().isMethodNotAllowed());
         }
 

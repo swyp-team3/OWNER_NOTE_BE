@@ -6,3 +6,5 @@ ownernote:
   auth:
     mock:
       enabled: true
+  share:
+    base-url: https://example.com/shared

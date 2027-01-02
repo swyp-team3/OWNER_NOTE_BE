@@ -39,6 +39,8 @@ class EntityMappingTests {
                 .title("도배 견적")
                 .supplierName("오너노트")
                 .supplierPhone("010-0000-0000")
+                .supplierRepresentativeName("홍길동")
+                .supplierBusinessAddress("서울시 예시로 10")
                 .bank(BankCode.KB)
                 .accountNumber("123-456")
                 .accountHolder("홍길동")

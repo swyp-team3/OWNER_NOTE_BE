@@ -14,6 +14,8 @@ import java.util.Optional;
 
 public interface DealRepository extends JpaRepository<Deal, Long> {
 
+    Optional<Deal> findByBusinessIdAndIdempotencyKey(Long businessId, String idempotencyKey);
+
     @Query("""
             select d
             from Deal d

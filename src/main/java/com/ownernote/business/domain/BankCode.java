@@ -3,6 +3,9 @@ package com.ownernote.business.domain;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
+import java.util.Arrays;
+import java.util.Optional;
+
 @Getter
 @RequiredArgsConstructor
 public enum BankCode {
@@ -35,4 +38,10 @@ public enum BankCode {
 
     private final String code;
     private final String displayName;
+
+    public static Optional<BankCode> findByDisplayName(String displayName) {
+        return Arrays.stream(values())
+                .filter(bank -> bank.displayName.equals(displayName))
+                .findFirst();
+    }
 }

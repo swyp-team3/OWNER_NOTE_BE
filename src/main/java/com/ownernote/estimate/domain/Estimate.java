@@ -56,6 +56,18 @@ public class Estimate extends BaseTimeEntity {
     @Column(length = 12)
     private String supplierRegistrationNumber;
 
+    @Column(nullable = false, length = 100)
+    private String supplierRepresentativeName;
+
+    @Column(nullable = false)
+    private String supplierBusinessAddress;
+
+    @Column(length = 100)
+    private String supplierBusinessType;
+
+    @Column(length = 100)
+    private String supplierBusinessCategory;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private BankCode bank;
@@ -128,6 +140,10 @@ public class Estimate extends BaseTimeEntity {
             String supplierName,
             String supplierPhone,
             String supplierRegistrationNumber,
+            String supplierRepresentativeName,
+            String supplierBusinessAddress,
+            String supplierBusinessType,
+            String supplierBusinessCategory,
             BankCode bank,
             String accountNumber,
             String accountHolder,
@@ -156,6 +172,10 @@ public class Estimate extends BaseTimeEntity {
         this.supplierName = supplierName;
         this.supplierPhone = supplierPhone;
         this.supplierRegistrationNumber = supplierRegistrationNumber;
+        this.supplierRepresentativeName = supplierRepresentativeName;
+        this.supplierBusinessAddress = supplierBusinessAddress;
+        this.supplierBusinessType = supplierBusinessType;
+        this.supplierBusinessCategory = supplierBusinessCategory;
         this.bank = bank;
         this.accountNumber = accountNumber;
         this.accountHolder = accountHolder;
