@@ -2,6 +2,7 @@ package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.ownernote.estimate.domain.EstimateItem;
+import com.ownernote.global.domain.VatType;
 
 import java.math.BigDecimal;
 
@@ -25,18 +26,9 @@ public record EstimateItemResponse(
                 item.getQuantity(),
                 item.getUnit(),
                 item.getUnitPrice().amount(),
-                toVatType(item),
+                item.getVatType(),
                 item.getDisplayOrder(),
                 item.calculateLineAmount().amount()
         );
-    }
-
-    // API와 도메인의 이름이 달라서(NOT_APPLIED, NOT_APPLICABLE) 직접 짝지어 준다.
-    private static VatType toVatType(EstimateItem item) {
-        return switch (item.getVatType()) {
-            case EXCLUSIVE -> VatType.EXCLUSIVE;
-            case INCLUSIVE -> VatType.INCLUSIVE;
-            case NOT_APPLICABLE -> VatType.NOT_APPLIED;
-        };
     }
 }

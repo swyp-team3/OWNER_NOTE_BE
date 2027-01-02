@@ -1,6 +1,7 @@
 package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.ownernote.global.domain.VatType;
 import com.ownernote.global.validation.NullOrNotBlank;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;

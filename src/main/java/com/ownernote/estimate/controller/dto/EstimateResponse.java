@@ -2,6 +2,7 @@ package com.ownernote.estimate.controller.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import com.ownernote.estimate.domain.DepositType;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;

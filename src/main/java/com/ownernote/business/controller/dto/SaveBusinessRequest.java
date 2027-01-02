@@ -1,7 +1,7 @@
 package com.ownernote.business.controller.dto;
 
+import com.ownernote.global.domain.VatType;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.ownernote.estimate.controller.dto.VatType;
 
 /**
  * 생략 가능한 필드: registrationNumber

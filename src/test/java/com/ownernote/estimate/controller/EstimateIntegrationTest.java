@@ -55,9 +55,9 @@ class EstimateIntegrationTest {
                   "items": [
                     {"name": "벽걸이", "quantity": 1.5, "unitPrice": 10001, "vatType": "EXCLUSIVE"},
                     {"name": "스탠드", "quantity": 1, "unit": "대", "unitPrice": 55000, "vatType": "INCLUSIVE"},
-                    {"name": "출장비", "quantity": 1, "unitPrice": 10000, "vatType": "NOT_APPLIED"}
+                    {"name": "출장비", "quantity": 1, "unitPrice": 10000, "vatType": "NOT_APPLICABLE"}
                   ],
-                  "depositType": "FULL_PREPAYMENT"
+                  "depositType": "FULL"
                 }
                 """)
                 .andExpect(status().isOk())
@@ -72,7 +72,7 @@ class EstimateIntegrationTest {
                              "displayOrder": 1, "lineAmount": 15002},
                             {"name": "스탠드", "quantity": 1, "unit": "대", "unitPrice": 55000, "vatType": "INCLUSIVE",
                              "displayOrder": 2, "lineAmount": 55000},
-                            {"name": "출장비", "quantity": 1, "unitPrice": 10000, "vatType": "NOT_APPLIED",
+                            {"name": "출장비", "quantity": 1, "unitPrice": 10000, "vatType": "NOT_APPLICABLE",
                              "displayOrder": 3, "lineAmount": 10000}
                           ]
                         }
@@ -95,7 +95,7 @@ class EstimateIntegrationTest {
     void rejectsTotalOverLimit() throws Exception {
         String request = """
                 {"title": "청소", "depositType": "NONE",
-                 "items": [{"name": "청소", "quantity": 2, "unitPrice": 9007199254740991, "vatType": "NOT_APPLIED"}]}
+                 "items": [{"name": "청소", "quantity": 2, "unitPrice": 9007199254740991, "vatType": "NOT_APPLICABLE"}]}
                 """;
 
         preview(request)
@@ -131,7 +131,7 @@ class EstimateIntegrationTest {
     void rejectsCustomDepositWithoutAmount() throws Exception {
         preview("""
                 {"title": "청소", "depositType": "CUSTOM",
-                 "items": [{"name": "청소", "quantity": 1, "unitPrice": 80000, "vatType": "NOT_APPLIED"}]}
+                 "items": [{"name": "청소", "quantity": 1, "unitPrice": 80000, "vatType": "NOT_APPLICABLE"}]}
                 """)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
@@ -150,7 +150,7 @@ class EstimateIntegrationTest {
     private String request(String unitPrice, String depositType, String depositAmount) {
         return """
                 {"title": "청소", "depositType": "%s", "depositAmount": %s,
-                 "items": [{"name": "청소", "quantity": 1, "unitPrice": %s, "vatType": "NOT_APPLIED"}]}
+                 "items": [{"name": "청소", "quantity": 1, "unitPrice": %s, "vatType": "NOT_APPLICABLE"}]}
                 """.formatted(depositType, depositAmount, unitPrice);
     }
 

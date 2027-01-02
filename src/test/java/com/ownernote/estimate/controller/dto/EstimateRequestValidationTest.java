@@ -1,5 +1,6 @@
 package com.ownernote.estimate.controller.dto;
 
+import com.ownernote.estimate.domain.SendChannel;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
